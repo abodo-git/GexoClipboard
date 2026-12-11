@@ -157,6 +157,8 @@ internal static class Program
         var normal = new List<double>();
         var excluded = new List<double>();
         var palette = new List<double>();
+        var normalWork = new List<double>();
+        var excludedWork = new List<double>();
 
         for (int i = 0; i < count; i++)
         {
@@ -168,6 +170,7 @@ internal static class Program
                 return 1;
             }
             normal.Add(last.UpdateToRowMs);
+            normalWork.Add(last.ReadMs);
 
             // What the palette pays to show it: the first page read, thumbnails and all.
             var sw = Stopwatch.StartNew();
@@ -186,6 +189,7 @@ internal static class Program
                 return 1;
             }
             excluded.Add(last.UpdateToRowMs);
+            excludedWork.Add(last.ReadMs);
             if (last.Outcome.Recorded)
             {
                 Console.WriteLine("EXCLUSION FAILED: a flagged copy was stored");
@@ -196,7 +200,9 @@ internal static class Program
         Console.WriteLine(FormattableString.Invariant($"capture_text_ms: n={normal.Count} median={Median(normal):F1} p95={P95(normal):F1} max={normal.Max():F1}"));
         Console.WriteLine(FormattableString.Invariant($"capture_excluded_ms: n={excluded.Count} median={Median(excluded):F1} p95={P95(excluded):F1} max={excluded.Max():F1}"));
         Console.WriteLine(FormattableString.Invariant($"palette_first_page_ms: median={Median(palette):F1} p95={P95(palette):F1}"));
-        Console.WriteLine(FormattableString.Invariant($"quiet_period_ms=120 (the floor on every capture)"));
+        Console.WriteLine(FormattableString.Invariant($"work_ms_captured: median={Median(normalWork):F2} (read, hash, insert)"));
+        Console.WriteLine(FormattableString.Invariant($"work_ms_excluded: median={Median(excludedWork):F2} (flags read, nothing else)"));
+        Console.WriteLine("note: both wall-clock numbers are floored by the 120 ms quiet period, which is the same for both; the work column is what the exclusion check saves");
         return 0;
     }
 

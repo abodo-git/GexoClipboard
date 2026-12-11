@@ -40,3 +40,5 @@ jobs:
           $probe = ".\tools\GexoClipboard.Probe\bin\Release\net8.0-windows\gxcbprobe.exe"
           & $probe latency --count 10 --store "$env:TEMP\gxcbprobe"
           if ($LASTEXITCODE -eq 77) { Write-Host "probe: no interactive desktop on this runner, nothing measured here" }
+          & $probe selftest --store "$env:TEMP\gxcbprobe"
+          & $probe flags --store "$env:TEMP\gxcbprobe"
