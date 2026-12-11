@@ -1,63 +1,55 @@
 # GexoClip
 
-A Windows clipboard history manager: it keeps what you copy, text and copied file paths, and puts any of it back on the clipboard in one keystroke. It runs in the tray, opens from a global hotkey, and searches tens of thousands of entries instantly.
+A Windows clipboard history manager: it keeps what you copy, text, copied file paths and images, and puts any of it back on the clipboard in one keystroke. It runs in the tray, opens from a global hotkey, and searches tens of thousands of entries instantly.
 
-**Status: planning.** No application code yet. The detailed plan is in [PLAN.md](PLAN.md).
+**Status: core rules and the hotkey experiment.** No application yet. The detailed plan is in [PLAN.md](PLAN.md).
 
-## Planned shape
+## Shape
 
-- **Capture**: `AddClipboardFormatListener` and `WM_CLIPBOARDUPDATE`, no polling. The clipboard sequence number stops one copy being processed twice.
-- **Formats**: plain text, copied file paths (`CF_HDROP`), the HTML and URL formats. Images only if he asks for them.
-- **Storage**: local SQLite with an FTS5 index, so search stays fast at 50,000 entries.
-- **Summon**: a global hotkey through `RegisterHotKey`, plus a tray icon. Starts with Windows, no administrator rights.
-- **Paste back**: writing an item back to the clipboard. Auto-pasting into the app you came from needs `SendInput` and touches other applications, so it is a decision, not a default.
-- **Core**: C++17 behind a C ABI, so the shell can be Flutter or C#/WPF. The shell is the one open stack decision.
-- **Platforms**: Windows 10 and 11, x64.
+- **C#, .NET 8, WPF.** One language, one toolchain, Windows only.
+- **Capture**: `AddClipboardFormatListener` and `WM_CLIPBOARDUPDATE`, no polling. The clipboard sequence number stops one copy being processed twice; a content hash makes copying the same thing twice one entry.
+- **Formats**: plain text, copied file paths (`CF_HDROP`), the HTML and URL formats, and images (`CF_DIB`, `CF_DIBV5`, `PNG`).
+- **Storage**: local SQLite with an FTS5 index for search. Images are files on disk named by their content hash, so the same picture is stored once; the database holds thumbnails, never the full image.
+- **Retention**: unlimited. Nothing is deleted automatically.
+- **Summon**: a configurable global hotkey, default `Win+V`, plus a tray icon. Starts with Windows, no administrator rights.
+- **Paste back**: the item goes on the clipboard and you paste it. No auto-paste, no synthesized keystrokes.
 
 ## Keeping passwords out of the history
 
-Password managers flag the copies they put on the clipboard so history tools skip them. GexoClip checks those flags before it reads any content, and records nothing from a flagged copy: no row, no hash, no log line. It also has a per-application ignore list, with remote-desktop and virtual-machine consoles on it by default, and a pause switch.
+Password managers flag the copies they put on the clipboard so history tools skip them. GexoClip checks those flags before it reads any content, and records nothing from a flagged copy: no row, no hash, no image file, no log line. It also has a per-application ignore list, with remote-desktop and virtual-machine consoles on it by default, and a pause switch.
 
-A clipboard manager that ignored those flags would put every password you copy into a plain SQLite file under your user profile, readable by anything running as you, and returned by a search for the site name. Section 3 of the plan treats this as a requirement rather than a feature, and section 8 records what the database still exposes even with the flags honoured.
+A clipboard manager that ignored those flags would put every password you copy into a plain SQLite file under your user profile, readable by anything running as you, and returned by a search for the site name. Section 3 of the plan treats this as a requirement rather than a feature, and section 8 records what the store still exposes even with the flags honoured.
 
-## Decisions still open
+## The `Win+V` question
 
-1. Flutter or native Windows (C#/WPF) for the shell.
-2. Text and file paths only, or images too.
-3. Unlimited retention or a cap.
-4. Whether `Ctrl+Shift+V` is an acceptable hotkey. Registering it globally takes paste-as-plain-text away from browsers and editors.
-5. Copy-only, or auto-paste into the previous app.
-
-## Repository layout
+Windows owns `Win+V` for its own clipboard history, so `RegisterHotKey` cannot take it. The only route is a low-level keyboard hook that swallows the combination before the shell sees it, with Windows' own clipboard history off. That cannot be proven anywhere but on the machine it will run on, so the repository carries one experiment to settle it:
 
 ```
-core/    native core: capture, storage, search, paste back
-ui/      the shell, added once the stack decision is made
-docs/    notes and measured numbers
+powershell -ExecutionPolicy Bypass -File .\tools\hotkey-experiment.ps1
 ```
+
+It changes nothing, asks two questions, and writes `hotkey-report.txt` with a verdict line: `register_or_hook`, `hook`, or `fallback`. See [docs/hotkey.md](docs/hotkey.md).
 
 ## Building and testing
 
-```
-cmake -S core -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j
-./build/gxclip_tests          # portable: parsing, the exclusion policy, hashing, caps
-```
-
-On Windows use `-A x64` and run `build\Release\gxclip_tests.exe`. The console
-harness needs a real desktop:
+Needs the .NET 8 SDK.
 
 ```
-gxclip_probe.exe selftest                      # write, read back, report
-gxclip_probe.exe capture-once                  # print what is on the clipboard now
-gxclip_probe.exe watch --seconds 20            # print each copy as it happens
-gxclip_probe.exe watch --ignore keepass.exe    # with a program ignored
+dotnet build GexoClip.sln -c Release
+dotnet test tests/GexoClip.Core.Tests/GexoClip.Core.Tests.csproj
 ```
 
-CI builds and runs the portable tests on Linux and Windows, and runs the
-clipboard harness on Windows, skipping it when the runner has no desktop.
+The core library has no Windows dependency, so its tests run on Linux and Windows; CI does both.
 
 ## Milestones
 
-M0 (plan and repository) and M1 (capture core) are done. See
-[docs/m1-capture.md](docs/m1-capture.md) for what M1 covers and what it measured.
+| | | |
+| --- | --- | --- |
+| M0 | Plan and repository | done |
+| M1 | Core rules in C# with their tests | done |
+| M2 | The hotkey experiment | script ready, awaiting his run |
+| M3 | Storage, search, images on disk | next |
+| M4 | Paste-back and the console probe | |
+| M5 | The WPF shell: palette, tray, hotkey, settings | |
+| M6 | Safety hardening and the audit | |
+| M7 | Packaging and v1.0 | needs his approval before anything is published |

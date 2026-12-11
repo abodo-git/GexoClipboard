@@ -7,33 +7,21 @@ on:
   workflow_dispatch:
 
 jobs:
-  linux:
-    name: Linux, portable tests
-    runs-on: ubuntu-latest
+  build-test:
+    name: Build and test on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Configure
-        run: cmake -S core -B build -DCMAKE_BUILD_TYPE=Release
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore
+        run: dotnet restore GexoClip.sln
       - name: Build
-        run: cmake --build build -j
+        run: dotnet build GexoClip.sln -c Release --no-restore
       - name: Test
-        run: ctest --test-dir build --output-on-failure
-
-  windows:
-    name: Windows, core and clipboard harness
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Configure
-        run: cmake -S core -B build -A x64
-      - name: Build
-        run: cmake --build build --config Release -j
-      - name: Portable tests
-        run: .\build\Release\gxclip_tests.exe
-      - name: Clipboard round trip
-        # The runner has no interactive desktop in some images, so a missing
-        # clipboard is a skip, not a failure. The probe exits 77 for that.
-        continue-on-error: true
-        run: |
-          .\build\Release\gxclip_probe.exe selftest
-          if ($LASTEXITCODE -eq 77) { Write-Host "no interactive desktop; clipboard checks skipped" }
+        run: dotnet test tests/GexoClip.Core.Tests/GexoClip.Core.Tests.csproj -c Release --no-build --logger "console;verbosity=normal"

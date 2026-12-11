@@ -1,9 +1,11 @@
 # build output
+bin/
+obj/
 build/
 out/
-cmake-build-*/
+*.user
 
-# local databases and test artifacts
+# local store and test artifacts
 *.db
 *.db-wal
 *.db-shm
@@ -13,6 +15,5 @@ cmake-build-*/
 .vs/
 .vscode/
 .idea/
-*.user
 Thumbs.db
 desktop.ini
