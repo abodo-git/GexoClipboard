@@ -509,9 +509,9 @@ SQLite schema, migrations, writer and reader threads, FTS5, the image file write
 - Cleanup: by age, by size target reached oldest-first, by content type; pinned entries survive all three; the preview's count, byte total and oldest/newest boundary match what is actually deleted; a cancel deletes nothing; a store that changed between preview and confirm is re-planned; deleting an image row removes the row, the file and the thumbnail, and leaves no orphan.
 **Done when**: the numbers are in `docs/perf.md` and every case passes in CI.
 
-### M3 Paste-back and the probe
+### M3 Paste-back and the probe — done
 
-Writing text, HTML, files and images back to the clipboard; the probe grows commands to search and paste, so the whole loop works from a console before any UI exists.
+Writing text, HTML, files and images back to the clipboard, plus the console probe that drives the whole loop without a UI. Numbers and the honest boundaries are in `docs/m3-capture.md`; measured on a real clipboard on the Windows runner: copy to row 121.5 ms median (0.65 ms of work inside the capture), an excluded copy 0.09 ms of work and no payload read, palette first page 0.2 ms.
 
 **Tests**
 - Round trip for each kind: capture, search, paste back, read the clipboard in the test and compare bytes.

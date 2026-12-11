@@ -43,6 +43,16 @@ dotnet test GexoClipboard.sln
 and 5,000 images and prints the palette and search times; the numbers are in
 [docs/perf.md](docs/perf.md).
 
+On Windows, the console probe drives the real clipboard:
+
+```
+gxcbprobe selftest                      # write, capture, put it back
+gxcbprobe latency --count 10            # copy to row, and an excluded copy
+gxcbprobe flags                         # each exclusion format on a real clipboard
+gxcbprobe watch --seconds 10            # print each copy as it happens
+gxcbprobe paste <id>                    # put a stored item back, then paste it somewhere
+```
+
 The core library has no Windows dependency, so its tests run on Linux and Windows; CI does both.
 
 ## Milestones
@@ -52,7 +62,7 @@ The core library has no Windows dependency, so its tests run on Linux and Window
 | M0 | Plan and repository | done |
 | M1 | Core rules in C# with their tests | done |
 | M2 | Storage, search, images on disk, cleanup | done, numbers in [docs/perf.md](docs/perf.md) |
-| M3 | Paste-back and the console probe | next |
-| M4 | The WPF shell: palette, tray, hotkey, settings | |
+| M3 | Paste-back and the console probe | done, numbers in [docs/m3-capture.md](docs/m3-capture.md) |
+| M4 | The WPF shell: palette, tray, hotkey, settings | next |
 | M5 | Safety hardening and the audit | |
 | M6 | Packaging and v1.0 | needs his approval before anything is published |
