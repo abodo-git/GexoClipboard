@@ -20,10 +20,16 @@ images folder 40 MB.
 Run: [48875181357](https://github.com/abodo-git/GexoClipboard/actions/runs/48875181357),
 commit `8131dd7`, Ubuntu and Windows runners, both green.
 
+Re-measured on the renamed tree, commit `3968953`
+([run 48895795328](https://github.com/abodo-git/GexoClipboard/actions/runs/48895795328)):
+first page 0.2 ms on Ubuntu and 0.4 ms on Windows, search p95 4.7 ms and 7.4 ms.
+The spread between runs is the runner, not the query: the same code measured
+3.3 and 5.2 ms an hour earlier on the same two images.
+
 ### The number that changed the design
 
-The first measurement of the same corpus gave **search p95 124.9 ms** (run
-48874897430, the commit before `8131dd7`). The cause was the query, not SQLite:
+The first measurement of the same corpus gave **search p95 124.9 ms** ([run
+48874897430](https://github.com/abodo-git/GexoClipboard/actions/runs/48874897430), the commit before `8131dd7`). The cause was the query, not SQLite:
 the full-text match set was ordered unbounded by `pinned DESC, created_at DESC`,
 so thousands of matches were sorted for every keystroke.
 
