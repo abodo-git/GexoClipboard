@@ -10,7 +10,8 @@ A Windows clipboard history manager: it keeps what you copy, text, copied file p
 - **Capture**: `AddClipboardFormatListener` and `WM_CLIPBOARDUPDATE`, no polling. The clipboard sequence number stops one copy being processed twice; a content hash makes copying the same thing twice one entry.
 - **Formats**: plain text, copied file paths (`CF_HDROP`), the HTML and URL formats, and images (`CF_DIB`, `CF_DIBV5`, `PNG`).
 - **Storage**: local SQLite with an FTS5 index for search. Images are files on disk named by the SHA-256 of their bytes, so the same picture is stored once; the database row holds the hash, path, dimensions, size, time, source program and a 256 px thumbnail, never the full image. The palette draws thumbnails and reads the full picture only when you select it.
-- **Image cost, stated up front**: a 1080p screenshot is 300 KB to 2 MB, so fifty a day is 20 to 35 GB a year at unlimited retention. Settings shows the size. Originals are kept byte for byte by default; lossless WebP would save about a third, and it is not decided.
+- **Image encoding**: lossless WebP, but each picture is encoded both ways and the smaller file is kept, because WebP beats PNG on photographs and can lose to it on flat screenshots. The row records which format it stored. Conversion runs off the capture thread, paste-back decodes to PNG, and the setting only ever affects new captures.
+- **Image cost, stated up front**: a 1080p screenshot is 300 KB to 2 MB, so fifty a day is 20 to 35 GB a year at unlimited retention. Settings shows the images folder size, the image count and the database size separately.
 - **Retention**: unlimited. Nothing is deleted automatically.
 - **Summon**: a configurable global hotkey, default `Ctrl+Shift+Alt+V`, plus a tray icon. Starts with Windows, no administrator rights.
 - **Paste back**: the item goes on the clipboard and you paste it. No auto-paste, no synthesized keystrokes.

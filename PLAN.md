@@ -14,6 +14,7 @@ This document is the plan. It records the decisions taken, the shape of the prog
 | --- | --- |
 | Stack | C#, .NET, WPF. Windows only. One language, one toolchain, no interop boundary of our own |
 | Content | Text, copied file paths, and images |
+| Image encoding | Lossless WebP, but per picture the smaller of WebP and PNG is what gets stored, and the row records which |
 | Capture trigger | `AddClipboardFormatListener` and `WM_CLIPBOARDUPDATE`, no polling |
 | Duplicate suppression | The clipboard sequence number, so one copy is processed once, plus a content hash so the same copy twice is one entry |
 | Formats read | `CF_UNICODETEXT`, `CF_HDROP` for file paths, `HTML Format`, `UniformResourceLocatorW`, and `CF_DIB`/`CF_DIBV5`/`PNG` for images |
@@ -245,7 +246,8 @@ WAL so a search reads while the capture thread writes. `synchronous = NORMAL` be
 CREATE TABLE items (
   id            INTEGER PRIMARY KEY,
   kind          TEXT    NOT NULL CHECK (kind IN ('text','files','html','url','image')),
-  hash          BLOB    NOT NULL UNIQUE,      -- sha256 of kind + normalised payload
+  hash          BLOB    NOT NULL UNIQUE,      -- sha256 of kind + normalised payload;
+                                              --   for images, of the captured PNG bytes
   created_at    INTEGER NOT NULL,             -- unix ms, first capture
   last_used_at  INTEGER,                      -- last paste-back
   use_count     INTEGER NOT NULL DEFAULT 0,
@@ -259,6 +261,7 @@ CREATE TABLE items (
   raw_html      TEXT,                         -- the paste payload, when kind = 'html'
   files         TEXT,                         -- JSON array, when kind = 'files'
   image_path    TEXT,                         -- relative path under images\, when kind = 'image'
+  image_format  TEXT,                         -- 'png' or 'webp': whichever came out smaller
   image_width   INTEGER,
   image_height  INTEGER,
   thumb         BLOB                          -- 256 px PNG for the palette, never the full image
@@ -377,10 +380,10 @@ That is the end of it: he pastes. No `SendInput`, no restoring focus, no key syn
 **A file per distinct picture, named from its hash.**
 
 ```
-images\ab\abcdef0123456789...png      the SHA-256 of the stored bytes, first two characters as a folder
+images\ab\abcdef0123456789...webp     the picture's content hash, then the extension of the format stored
 ```
 
-- The name is the hash of the bytes as stored, so the same picture copied twice is one file and one row.
+- The name is the picture's content hash, so the same picture copied twice is one file and one row. It is the hash of the captured PNG bytes, which is deterministic: both candidate encodings are deterministic too, so the same picture always produces the same name whichever format wins.
 - Written to a temporary name in the same folder, flushed, then renamed into place. The row is inserted after the rename, and a startup sweep deletes any file with no row, so a crash cannot leave a half-written picture that looks valid (section 3, point 9).
 - The hash column is `UNIQUE`, so one file is referenced by exactly one row.
 
@@ -400,7 +403,12 @@ images\ab\abcdef0123456789...png      the SHA-256 of the stored bytes, first two
 
 **What it costs, stated plainly.** A 1920x1080 screenshot is 300 KB to 2 MB on disk. Fifty images a day is 20 to 35 GB a year, and unlimited retention (section 12) means nothing prunes that. So the settings window shows the images folder size, the image count and the database size separately, and "delete all images" is its own action next to "clear history".
 
-**Open question: keep the originals byte for byte, or convert to lossless WebP.** The default is originals: the stored bytes are exactly what was captured (the source's own PNG when it provided one, otherwise our PNG encode of its bitmap), so a paste-back is byte-identical and nothing depends on a codec staying available. Lossless WebP would save roughly a third of the space and still decode to the same pixels. He has not decided; until he does the default is originals, and if conversion is ever added it is a setting he turns on, never a silent default and never applied to what is already stored.
+**Encoding: lossless WebP, but never a bigger file.** He chose lossless WebP. The catch is that the saving is not uniform: WebP usually comes out about a third smaller on photographs, and can come out *larger* than PNG on flat screenshots, because PNG's filters are built for exactly that content. So each picture is encoded both ways and the smaller file is what gets stored, with the row recording which one it is (`image_format`). He can never end up with a larger file than PNG would have given him, and never with a format the row does not name.
+
+- **Off the capture thread.** Reading the clipboard, decoding the bitmap and writing the PNG candidate happen on the capture thread; the WebP encode runs on a background worker. The row is inserted as soon as the PNG file exists, so the entry appears in the palette immediately, and the worker later swaps in the WebP if it is smaller: write the WebP, update the row's path, format and size, delete the PNG. Nothing about that path can block the clipboard, and the listener never waits on a codec.
+- **Deletion during the encode** cancels it: the worker checks the row still exists before committing a swap, and the orphan sweep treats a pending temporary file as its own to remove.
+- **Paste-back does not change.** The stored file, WebP or PNG, is decoded to a bitmap on selection and put on the clipboard as `PNG` and `CF_DIB`, so Word, Photoshop and Telegram paste it exactly as if it had been a PNG all along.
+- **The setting applies to new captures only.** Nothing already stored is re-encoded, rewritten or deleted by turning it on or off; the history he already has stays as it was written.
 
 ## 12. Retention
 
@@ -567,9 +575,8 @@ The CI runner has no interactive desktop, so anything that needs a real user ses
 **Decisions still his, smaller ones:**
 
 1. **License.** None until he picks one.
-2. **Images: originals or lossless WebP.** Default is originals, byte for byte (section 11). WebP would save about a third of the space.
-3. **Encryption at rest.** v1 keeps the database and the images in the user profile with default ACLs, as section 8 states. SQLCipher would encrypt the database, not the images folder; encrypting images would need DPAPI per file and would break thumbnails. Say the word and it becomes a milestone.
-4. **Packaging.** Framework-dependent (needs the .NET 8 desktop runtime) or self-contained (about 150 MB). Not needed until M6.
+2. **Encryption at rest.** v1 keeps the database and the images in the user profile with default ACLs, as section 8 states. SQLCipher would encrypt the database, not the images folder; encrypting images would need DPAPI per file and would break thumbnails. Say the word and it becomes a milestone.
+3. **Packaging.** Framework-dependent (needs the .NET 8 desktop runtime) or self-contained (about 150 MB). Not needed until M6.
 
 ---
 
