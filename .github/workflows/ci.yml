@@ -7,21 +7,36 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-test:
-    name: Build and test on ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  linux:
+    name: Linux, core and store
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Restore
-        run: dotnet restore GexoClipboard.sln
+      - name: Core tests
+        run: dotnet test tests/GexoClipboard.Core.Tests/GexoClipboard.Core.Tests.csproj -c Release --logger "console;verbosity=detailed"
+      - name: Store tests
+        run: dotnet test tests/GexoClipboard.Store.Tests/GexoClipboard.Store.Tests.csproj -c Release --logger "console;verbosity=detailed"
+
+  windows:
+    name: Windows, whole solution and the clipboard probe
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
       - name: Build
-        run: dotnet build GexoClipboard.sln -c Release --no-restore
-      - name: Test
+        run: dotnet build GexoClipboard.sln -c Release
+      - name: Tests
         run: dotnet test GexoClipboard.sln -c Release --no-build --logger "console;verbosity=detailed"
+      - name: Clipboard probe
+        # The runner may have no interactive desktop. The probe exits 77 for that and
+        # says so, rather than a synthetic test pretending to cover a real clipboard.
+        continue-on-error: true
+        run: |
+          $probe = ".\tools\GexoClipboard.Probe\bin\Release\net8.0-windows\gxcbprobe.exe"
+          & $probe latency --count 10 --store "$env:TEMP\gxcbprobe"
+          if ($LASTEXITCODE -eq 77) { Write-Host "probe: no interactive desktop on this runner, nothing measured here" }

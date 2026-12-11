@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>GexoClipboard.Platform</RootNamespace>
+    <AssemblyName>GexoClipboard.Platform</AssemblyName>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GexoClipboard.Core\GexoClipboard.Core.csproj" />
+    <ProjectReference Include="..\GexoClipboard.Store\GexoClipboard.Store.csproj" />
+  </ItemGroup>
+</Project>

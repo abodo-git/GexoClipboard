@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>GexoClipboard.Probe</RootNamespace>
+    <AssemblyName>gxcbprobe</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GexoClipboard.Platform\GexoClipboard.Platform.csproj" />
+  </ItemGroup>
+</Project>
