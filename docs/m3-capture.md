@@ -19,7 +19,7 @@ that measures the numbers the plan asks for.
 
 The hosted Windows runner does have a working clipboard, so these are real numbers from
 run [48898317797](https://github.com/abodo-git/GexoClipboard/actions/runs/48898317797),
-commit `6a3b1d0`, on `windows-2025-vs2026`:
+commit `740a0d0`, on `windows-2025-vs2026`:
 
 | What | Result |
 | --- | --- |
