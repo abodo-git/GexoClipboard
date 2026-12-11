@@ -31,11 +31,11 @@ public sealed class CaptureService
     public CaptureService(ItemStore store, IEnumerable<string>? ignoreList = null, Func<long>? clock = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
-        _ignoreList = IgnoreList.Normalize(ignoreList ?? IgnoreList.Defaults);
+        _ignoreList = GexoClip.Core.IgnoreList.Normalize(ignoreList ?? GexoClip.Core.IgnoreList.Defaults);
         _clock = clock ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
     }
 
-    public IReadOnlyList<string> IgnoreList => _ignoreList;
+    public IReadOnlyList<string> IgnoredPrograms => _ignoreList;
 
     /// <summary>
     /// Decides, then reads, then stores. <paramref name="readPayload"/> is only
