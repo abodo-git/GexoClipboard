@@ -261,7 +261,7 @@ CREATE TABLE items (
   image_path    TEXT,                         -- relative path under images\, when kind = 'image'
   image_width   INTEGER,
   image_height  INTEGER,
-  thumb         BLOB                          -- small PNG for the palette, never the full image
+  thumb         BLOB                          -- 256 px PNG for the palette, never the full image
 );
 
 CREATE INDEX items_recent ON items(pinned DESC, created_at DESC);
@@ -278,7 +278,7 @@ Plus the three triggers that keep `items_fts` in step on insert, update and dele
 
 `meta(key TEXT PRIMARY KEY, value TEXT)` holds the schema version, the last sequence number processed, and the highest image sweep generation.
 
-**The database never holds a full image.** It holds a thumbnail (about 12 KB as a 160 px PNG), the dimensions and a relative path. The picture itself is a file on disk. A 3,000-entry image history is then a few hundred MB of files and a database that still opens in milliseconds, instead of a multi-gigabyte `.db` that has to be copied and vacuumed as one lump.
+**The database never holds a full image.** For an image row it holds the hash, the relative path, the dimensions, the byte size, the capture time, the source application and a 256 px PNG thumbnail (about 25 to 40 KB). The picture itself is a file on disk. A 3,000-image history is then a few hundred MB of files and a database that still opens in milliseconds, instead of a multi-gigabyte `.db` that has to be copied and vacuumed as one lump. The palette reads the thumbnails, so it opens instantly; the full image is read from disk only when an entry is selected or previewed.
 
 ### 8.3 Images on disk
 
@@ -372,18 +372,35 @@ That is the end of it: he pastes. No `SendInput`, no restoring focus, no key syn
 
 ## 11. Images
 
-Formats read: `PNG` when the source provides it, otherwise `CF_DIB`/`CF_DIBV5` (a bitmap with a header; alpha is in `CF_DIBV5`). `JPEG` and `GIF` arrive through `CF_DIB` in practice.
+**Capture reads pixels, not a reference.** The clipboard is read in the same pass that checks the exclusion flags, the bitmap is decoded and encoded once, and the bytes are written to disk before the row is inserted. Nothing points back at the application that copied it, so a picture copied from a program that has since closed is still there tomorrow.
 
-- **Encode once, on capture**: DIB to PNG through WIC (`PngBitmapEncoder`), written to `images\` keyed by the SHA-256 of the PNG bytes (section 8.3).
-- **Thumbnail in the row**: a 160 px longest-side PNG, roughly 12 KB, for the palette. The palette never decodes the full image, so scrolling a thousand screenshots stays smooth.
-- **Dedupe**: the hash is of the PNG bytes, so the same picture copied twice is one file and one row.
-- **Paste back**: decode the PNG to a `CF_DIB` and set it with `PNG` as well.
-- **Search**: images are not text. They appear in the palette by kind, source program and time, and typing text filters them out.
-- **Caps**: refuse images over 32 megapixels or 40 MB encoded, count them, and still capture the text formats of the same copy if there are any.
-- **Deleting**: row and file together (section 3, points 8 and 9).
-- **Space**: a screenshot is 1 to 3 MB. Unlimited retention (section 12) means the images folder is the part that grows; the settings window shows the total and offers "delete all images" separately from "clear history".
+**A file per distinct picture, named from its hash.**
 
----
+```
+images\ab\abcdef0123456789...png      the SHA-256 of the stored bytes, first two characters as a folder
+```
+
+- The name is the hash of the bytes as stored, so the same picture copied twice is one file and one row.
+- Written to a temporary name in the same folder, flushed, then renamed into place. The row is inserted after the rename, and a startup sweep deletes any file with no row, so a crash cannot leave a half-written picture that looks valid (section 3, point 9).
+- The hash column is `UNIQUE`, so one file is referenced by exactly one row.
+
+**Why files and not blobs in the database.** A database full of blobs grows to gigabytes, becomes slow to open, slow to back up and slow to vacuum, and one corruption takes every picture with it. A deleted blob also lingers in free pages until a vacuum, so "delete" is not really a delete. With files, deleting an entry removes the file, which is a real deletion, and a damaged database costs the index rather than the pictures.
+
+**What the row holds, and nothing else:** hash, relative path, width, height, byte size, capture time, source application, and a 256 px longest-side PNG thumbnail (about 25 to 40 KB). The palette shows thumbnails, so it opens instantly with thousands of rows; the full image is read from disk only when an entry is selected or previewed.
+
+**Paste back.** On Enter the file is read and put on the clipboard as `PNG`, and as `CF_DIB` as well for the targets that only take a bitmap, so it pastes into Word, Photoshop and Telegram unchanged.
+
+**Formats read.** `PNG` when the source provides it, otherwise `CF_DIB`/`CF_DIBV5` (a bitmap with a header; alpha is in `CF_DIBV5`). `JPEG` and `GIF` arrive through `CF_DIB` in practice.
+
+**Search.** Images are not text. They appear in the palette by kind, source program and time, and typing text filters them out.
+
+**Caps.** Refuse images over 32 megapixels or 40 MB encoded, count them, and still capture the text formats of the same copy if there are any.
+
+**Deleting.** Row and file together, in the same operation, then the orphan sweep and an incremental vacuum (section 3, points 8 and 9).
+
+**What it costs, stated plainly.** A 1920x1080 screenshot is 300 KB to 2 MB on disk. Fifty images a day is 20 to 35 GB a year, and unlimited retention (section 12) means nothing prunes that. So the settings window shows the images folder size, the image count and the database size separately, and "delete all images" is its own action next to "clear history".
+
+**Open question: keep the originals byte for byte, or convert to lossless WebP.** The default is originals: the stored bytes are exactly what was captured (the source's own PNG when it provided one, otherwise our PNG encode of its bitmap), so a paste-back is byte-identical and nothing depends on a codec staying available. Lossless WebP would save roughly a third of the space and still decode to the same pixels. He has not decided; until he does the default is originals, and if conversion is ever added it is a setting he turns on, never a silent default and never applied to what is already stored.
 
 ## 12. Retention
 
@@ -550,8 +567,9 @@ The CI runner has no interactive desktop, so anything that needs a real user ses
 **Decisions still his, smaller ones:**
 
 1. **License.** None until he picks one.
-2. **Encryption at rest.** v1 keeps the database and the images in the user profile with default ACLs, as section 8 states. SQLCipher would encrypt the database, not the images folder; encrypting images would need DPAPI per file and would break thumbnails. Say the word and it becomes a milestone.
-3. **Packaging.** Framework-dependent (needs the .NET 8 desktop runtime) or self-contained (about 150 MB). Not needed until M7.
+2. **Images: originals or lossless WebP.** Default is originals, byte for byte (section 11). WebP would save about a third of the space.
+3. **Encryption at rest.** v1 keeps the database and the images in the user profile with default ACLs, as section 8 states. SQLCipher would encrypt the database, not the images folder; encrypting images would need DPAPI per file and would break thumbnails. Say the word and it becomes a milestone.
+4. **Packaging.** Framework-dependent (needs the .NET 8 desktop runtime) or self-contained (about 150 MB). Not needed until M6.
 
 ---
 
