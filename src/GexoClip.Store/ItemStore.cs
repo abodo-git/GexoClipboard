@@ -19,6 +19,9 @@ public sealed record ItemFilter(
 /// </summary>
 public sealed class ItemStore : IDisposable
 {
+    /// <summary>How many newest matches a search considers before ordering (section 8.4).</summary>
+    public const int SearchCandidateLimit = 1000;
+
     private const string Columns = """
         id, kind, hash, created_at, last_used_at, use_count, pinned, truncated,
         size_bytes, source_exe, preview, body, raw_html, files, image_path,
@@ -300,9 +303,23 @@ public sealed class ItemStore : IDisposable
         else
         {
             var match = string.Join(" ", terms.Select(t => "\"" + t.Replace("\"", "\"\"") + "\"*"));
+            // The candidate set is bounded to the newest matches, because ordering an
+            // unbounded match set by (pinned, created_at) costs more than the palette
+            // can spend: measured at 125 ms with 5,000 matches before this bound.
+            // Pinned matches are added separately, so an old pinned entry is never
+            // pushed out by the bound.
             command.CommandText = $"""
+                WITH matched AS (
+                  SELECT rowid AS id FROM items_fts
+                  WHERE items_fts MATCH $match ORDER BY rowid DESC LIMIT {SearchCandidateLimit}
+                ),
+                pinned_matched AS (
+                  SELECT i.id AS id FROM items i
+                  JOIN items_fts ON items_fts.rowid = i.id
+                  WHERE items_fts MATCH $match AND i.pinned = 1
+                )
                 SELECT {Columns} FROM items
-                WHERE id IN (SELECT rowid FROM items_fts WHERE items_fts MATCH $match){AndWhere(filter)}
+                WHERE id IN (SELECT id FROM matched UNION SELECT id FROM pinned_matched){AndWhere(filter)}
                 ORDER BY pinned DESC, created_at DESC LIMIT $limit;
                 """;
             command.Parameters.AddWithValue("$match", match);
