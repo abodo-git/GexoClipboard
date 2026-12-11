@@ -56,6 +56,9 @@ public sealed class CapturedItem
 
     public int ImageHeight { get; set; }
 
+    /// <summary>256 px thumbnail for the palette. Never the full picture.</summary>
+    public byte[]? Thumb { get; set; }
+
     public string SourceExe { get; set; } = string.Empty;
 
     public string SourcePath { get; set; } = string.Empty;
