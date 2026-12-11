@@ -19,15 +19,13 @@ This document is the plan. It records the decisions taken, the shape of the prog
 | Formats read | `CF_UNICODETEXT`, `CF_HDROP` for file paths, `HTML Format`, `UniformResourceLocatorW`, and `CF_DIB`/`CF_DIBV5`/`PNG` for images |
 | Storage | SQLite with an FTS5 index for search. Images on disk as files keyed by content hash, thumbnails in the database |
 | Retention | Unlimited. Nothing is deleted automatically |
-| Summon | A configurable global hotkey, default `Win+V`, plus a tray icon |
+| Summon | A configurable global hotkey, default `Ctrl+Shift+Alt+V`, registered with `RegisterHotKey`, plus a tray icon |
 | Paste back | Copy only. The item goes on the clipboard and he pastes it. No `SendInput`, no auto-paste, nothing touching the foreground application |
 | Safety | Respect the Windows flag password managers set on their copies, and offer a per-application ignore list. Section 3. Not optional |
 | Repository | Public, on `abodo-git`, named `GexoClip`. Created 11 Dec 2026 |
 | Release | No release and no packaged artifact without his explicit approval. Compiling and running tests freely |
 
-**One thing that is not settled by a decision, because only his machine can answer it: how `Win+V` can be captured at all.**
-
-Windows registers `Win+V` for its own clipboard history while that feature is on, so `RegisterHotKey` for it fails. The only route is a low-level keyboard hook (`WH_KEYBOARD_LL`) that swallows the combination before the shell sees it, together with Windows' own clipboard history being off; and a hook can still be refused, blocked by a security product, or never see a keystroke while an elevated window has focus. So the plan designs the hotkey as one replaceable component behind an interface, keeps `RegisterHotKey` for every other binding, keeps a fallback binding armed, and ships a short experiment he runs on his Windows machine that reports which route actually worked. **`Win+V` is not claimed to work until that experiment says so.** Section 9.2.
+**Why the default is not `Win+V`.** He asked for a shortcut that is easy to reach and does not collide with anything, and the obvious candidates are all taken. Windows owns `Win+V` for its own clipboard history, so `RegisterHotKey` fails on it with `ERROR_HOTKEY_ALREADY_REGISTERED` and cannot be made to work without a low-level keyboard hook. `Win+Shift+V` is what Windows uses to cycle notifications, the same conflict PowerToys hit when it defaulted its Advanced Paste feature to it. `Ctrl+Shift+V` is paste-as-plain-text in Chrome, Edge, Teams, Slack, Word and most editors, and a global registration takes it from all of them at once. `Alt+C` is easier to press but takes a menu key from every application that uses one. So the default is `Ctrl+Shift+Alt+V`, which nothing common uses, and the binding is configurable. Section 9.2.
 
 **Why the C++ core from the first draft is gone.** M1 was built as a C++17 library behind a C ABI, because that layer had to serve a Flutter shell and a C#/WPF shell at once, and a C ABI is the only thing both can call. With the stack decided as C# only, that boundary buys nothing and costs a DLL to deploy, a marshalling layer for every string and byte array, a second toolchain in CI, and a class of bugs that exists only across the boundary. The logic ported to C# with its tests; the C++ tree was deleted rather than left beside the C# one, because two implementations of the exclusion rules are exactly how a password ends up in the database through the copy nobody updated.
 
@@ -40,7 +38,7 @@ Windows registers `Win+V` for its own clipboard history while that feature is on
 3. **Puts it back.** Enter puts the chosen item on the clipboard, ready to paste where he was working.
 4. **Stays out of the way.** Tray icon, start with Windows, a few tens of megabytes of memory, no window unless he asks for one.
 
-What makes it worth having over Windows' own `Win+V`: it keeps the history after a reboot, it searches, it keeps copied file paths and images, it can be pinned, and it is the same keystroke he already uses.
+What makes it worth having over Windows' own `Win+V`: it keeps the history after a reboot, it searches, it keeps copied file paths and images, it can be pinned, and it opens from one shortcut wherever he is.
 
 ---
 
@@ -68,7 +66,7 @@ So:
 3. **The per-application ignore list is the second line.** Some programs copy secrets without setting any flag: a browser's password field, a bank's page, a remote-desktop session, a virtual machine console. He can add any program to the ignore list, matched on its executable name, and GexoClip then records nothing from that program. RDP, VMware and VirtualBox are in the list by default, since they forward a whole other machine's clipboard.
 4. **A pause switch.** Tray menu: pause capture for 10 minutes, 1 hour, or until resumed. The tray icon shows the paused state.
 5. **Nothing leaves the machine.** No network code in v1 at all. No telemetry, no sync, no crash upload.
-6. **A test proves it.** A Windows test program sets each flag, each combination, and each ignore-listed program's clipboard write, then asserts the store gained no row and no file (section 15, M6). This suite is a release gate, not an afterthought.
+6. **A test proves it.** A Windows test program sets each flag, each combination, and each ignore-listed program's clipboard write, then asserts the store gained no row and no file (section 15, M5). This suite is a release gate, not an afterthought.
 
 **Images follow the same rules, and they are easier to get wrong because they leave the database.**
 
@@ -100,7 +98,7 @@ Section 8 records what the store still exposes even with all of this working, an
 - **Rich-text fidelity beyond HTML pass-through.** Word and browsers put HTML on the clipboard; GexoClip keeps it so a paste into a rich editor keeps formatting, but it does not convert between formats.
 - **OCR, image search, translation, per-item encryption, scripting, plugins.**
 - **macOS, Linux, phone.** Windows 10 and 11, x64 and arm64.
-- **Kernel drivers, input injection, keyboard hooks other than the one described in section 9.2.** A low-level keyboard hook is used only for the hotkey combination he chooses, only to swallow that combination, and it passes every other keystroke straight through.
+- **Kernel drivers, input injection and keyboard hooks.** The hotkey uses `RegisterHotKey` and nothing else: no hook sees his keystrokes, no key is synthesized into another application.
 
 ---
 
@@ -109,10 +107,9 @@ Section 8 records what the store still exposes even with all of this working, an
 | Constraint | Detail | Consequence |
 | --- | --- | --- |
 | No elevation | `AddClipboardFormatListener`, `RegisterHotKey`, the tray and autostart all work as a normal user | No administrator, no UAC prompt. Autostart goes in `HKCU\...\Run` |
-| A low-level hook sees less than it seems | `WH_KEYBOARD_LL` runs in our process; input aimed at an elevated window does not reach a normal-integrity hook | The hotkey may not fire while an admin window has focus. Section 9.2 states it and the experiment measures it |
 | The clipboard is one shared resource | Only one process can have it open at a time; `OpenClipboard` fails while another holds it | Every read retries with a budget and never blocks the UI thread (section 6.4) |
 | Clipboard content can be delayed | An app may put a format on the clipboard without rendering the data until someone asks | Reading can force the owner to work, or hang if the owner is busy or dead (section 6.5) |
-| Windows owns `Win+V` | The shell registers it while clipboard history is on | `RegisterHotKey` fails on it; section 9.2 is the whole story |
+| Hotkeys are first come, first served | `RegisterHotKey` fails when another program already owns the combination, and the shell owns several: `Win+V` for clipboard history, `Win+Shift+V` for cycling notifications | The default avoids every known reserved combination, and a refused binding is reported instead of failing silently (section 9.2) |
 | .NET on Windows | .NET 8 (LTS) desktop runtime; WPF needs `net8.0-windows` and `UseWPF` | One runtime dependency. A self-contained build is a packaging choice, not a v1 requirement |
 | SQLite with FTS5 | `Microsoft.Data.Sqlite` bundles SQLite with FTS5 enabled | No native build step, no separate SQLite install |
 | Two test surfaces | The core library targets plain `net8.0`, so its tests run on Linux and Windows. The Windows layer needs a real desktop | CI runs the core on both, and the interactive checks run on his machine through the probe |
@@ -128,7 +125,7 @@ Section 8 records what the store still exposes even with all of this working, an
 GexoClip.exe  (single WPF process, no elevation, tray, one instance)
   |
   +-- GexoClip.App (WPF)            palette window, tray, settings, MVVM view models
-  +-- GexoClip.Platform             Win32 interop: clipboard, hotkey, hook, tray,
+  +-- GexoClip.Platform             Win32 interop: clipboard, hotkey, tray,
   |                                 process names, autostart, DPI
   +-- GexoClip.Core                 no Windows dependency:
                                     exclusion policy, format parsers, hashing,
@@ -326,52 +323,28 @@ One writer connection on the capture thread, one reader connection on the UI thr
 
 One process, no window at startup, tray icon, hotkey. The palette is a borderless window on the monitor with the mouse cursor, about 620x420 at 100% DPI, scaled by that monitor's DPI: a search box, a virtualised list (thumbnail, preview, source, time), and a footer with the keys (Enter copy, Del delete, Ctrl+P pin, Esc close).
 
-### 9.2 The hotkey (default `Win+V`)
+### 9.2 The hotkey
 
-The truth about `Win+V`, because the design depends on it:
+`RegisterHotKey` registers one combination system-wide: while it is registered, Windows delivers that combination to GexoClip instead of to the focused application. That is the whole mechanism. No hook, no input injection, no permission beyond a normal user, and nothing of his typing passes through this program.
 
-- **`RegisterHotKey(MOD_WIN, VK_V)` fails while Windows clipboard history is on.** The shell owns that combination for its own history. The call returns false and `GetLastError` reports that the hotkey is already registered. Nothing can be done about that from inside `RegisterHotKey`.
-- **The only route is a low-level keyboard hook.** `SetWindowsHookEx(WH_KEYBOARD_LL)` gets every keystroke before the target application, and returning 1 from the callback swallows it. That is how a program can take a combination the shell reserved. It requires a message loop on the installing thread, a delegate kept alive for the hook's lifetime, and a fast callback (the hook runs on the UI thread's message pump, so it must not block).
-- **It also needs Windows' own clipboard history off**, or the shell and the app fight over the same key: the hook would swallow `Win+V` and Windows' history would never open, which is the intent, but leaving history on also means two overlapping histories and a confusing `Win+V` in some apps.
-- **A hook can be refused.** Security products block `SetWindowsHookEx` regularly, because a low-level keyboard hook is also what a keylogger uses. It can also fail when the app runs from a path the policy dislikes.
-- **A hook does not see everything.** Input aimed at a higher-integrity window does not reach a normal-integrity hook, so `Win+V` may do nothing while Task Manager or an admin console has focus.
-- **A hook sees every keystroke**, which is a responsibility: GexoClip's callback inspects the key code and modifiers, decides "not ours" for everything else, and returns immediately without recording, buffering or logging anything.
+**Default: `Ctrl+Shift+Alt+V`.** He asked for a shortcut that is easy to reach and does not collide with anything, and every easier combination is already spoken for:
 
-So the design:
-
-```
-IHotkeySource
-  RegisterHotkeySource   RegisterHotKey; used for every binding the shell does not own
-  LowLevelHookSource     SetWindowsHookEx(WH_KEYBOARD_LL); used only for a reserved
-                         combination such as Win+V, swallows only that combination
-
-HotkeyService
-  - picks the source from the configured binding
-  - keeps a fallback binding armed through RegisterHotKey at all times
-  - reports which source is live in the settings window and in the tray tooltip
-  - on hook failure or refusal: falls back to the fallback binding and says so once
-```
-
-Both sources implement one interface with one event, so the rest of the app never knows which one is live. The hook is one file, replaceable, and its only job is "was that our combination, swallow it, tell the service".
-
-The settings window offers the binding with a live test box ("press the combination"), shows why a combination is unavailable, and refuses to leave the app with no working binding: if the chosen combination cannot be armed by either source, the fallback stays active.
-
-**The experiment.** `tools/hotkey-experiment.ps1`, one command on his machine, no SDK needed (PowerShell compiles the C# with `Add-Type`). It reports:
-
-| Report line | What it means |
+| Candidate | Why it is not the default |
 | --- | --- |
-| `windows_build` | The exact build, so the result can be tied to an OS version |
-| `clipboard_history` | Whether Windows' own clipboard history is on, read from `HKCU\Software\Microsoft\Clipboard` |
-| `register_win_v` | Whether `RegisterHotKey` accepts `Win+V` with history on, and again with it off |
-| `hook_install` | Whether `SetWindowsHookEx(WH_KEYBOARD_LL)` succeeded, with the error code if not |
-| `hook_saw_win_v` | Whether the hook saw `Win+V` when he pressed it, and whether swallowing it stopped the Windows history panel from opening |
-| `hook_sees_elevated` | The same press with an elevated window focused, which is where a hook stops seeing input |
-| `register_fallback` | Whether `RegisterHotKey` accepts the fallback binding, proving the ordinary path works |
-| `verdict` | One line: `hook` (use `Win+V` through the hook), `register` (`Win+V` is free here), or `fallback` (neither, so ship the fallback as default) |
+| `Win+V` | Windows owns it for its own clipboard history; `RegisterHotKey` fails with 1409 and only a low-level hook could take it, which this program does not use |
+| `Win+Shift+V` | Windows reserves it for cycling notifications, the conflict PowerToys reported when it defaulted its Advanced Paste feature to it |
+| `Ctrl+Shift+V` | Paste-as-plain-text in Chrome, Edge, Teams, Slack, Word and most editors; a global registration takes it from all of them at once |
+| `Ctrl+Alt+V` | Paste Special in Excel, Word and a few editors |
+| `Alt+C` | Easier to press, but it takes a menu key from every application that has one |
+| `Ctrl+Shift+Alt+V` | Nothing common uses it. Three modifiers is the price of not breaking anything |
 
-The plan's default stays `Win+V` through the hook **only after that verdict says `hook`**. Until then the app ships with the hook implemented and the fallback as the default binding, and the settings window explains why.
+Rules the app enforces:
 
-The fallback binding is `Ctrl+Alt+V`: it collides only with Paste Special in Excel, Word and a few editors, and unlike `Ctrl+Shift+V` it does not cost plain-text paste in every browser.
+1. **Configurable.** Stored per user, re-registered when it changes. Any combination of Ctrl, Alt, Shift and Win with a key is accepted.
+2. **A Win-key combination is allowed but warned about**, because the shell may already own it; the registration result decides, not a guess.
+3. **A refusal is reported, never silent.** `RegisterHotKey` returning false with `ERROR_HOTKEY_ALREADY_REGISTERED` (1409) means another program holds the combination. The settings window names the combination that is taken, the previous binding keeps working, and the tray tooltip always shows the binding that is actually live.
+4. **A test box in settings** asks him to press the combination and confirms it armed, which also catches a program that takes it later.
+5. **At startup**, a stored binding that cannot be armed falls back to the default with one tray balloon and a line in settings, so the app is never left with no way in.
 
 ### 9.3 Tray
 
@@ -431,19 +404,17 @@ GexoClip/
   README.md
   PLAN.md
   GexoClip.sln
-  docs/                     notes, measured numbers, the hotkey experiment result
+  docs/                     notes and measured numbers
   src/
     GexoClip.Core/          no Windows dependency: exclusion policy, parsers,
                             hashing, caps, preview, duplicate rules, queries
     GexoClip.Store/         SQLite schema, migrations, FTS, image files
-    GexoClip.Platform/      Win32: clipboard, hotkey, hook, tray, process names,
+    GexoClip.Platform/      Win32: clipboard, hotkey, tray, process names,
                             autostart, DPI
     GexoClip.App/           WPF: palette, settings, tray wiring, view models
   tests/
     GexoClip.Core.Tests/    xUnit, runs on Linux and Windows
     GexoClip.Probe/         console harness: capture, search, paste back, selftest
-  tools/
-    hotkey-experiment.ps1   the Win+V route experiment he runs on his machine
   .github/workflows/ci.yml
 ```
 
@@ -469,16 +440,7 @@ The exclusion policy, the format parsers, hashing, caps, preview and duplicate r
 - Caps: a 1 MB text cut on a character boundary, a 1,200-path list, a preview cut at 500.
 **Done when**: every case passes on Linux and Windows.
 
-### M2 The hotkey experiment
-
-`tools/hotkey-experiment.ps1` and its result recorded in `docs/hotkey.md`, which settles the default binding.
-
-**Tests**
-- The script runs on a clean Windows 10 and a Windows 11 machine without installing anything.
-- Its verdict matches what he observes: pressing the combination opens the palette once the app exists, or the fallback does.
-**Done when**: the verdict is in `docs/hotkey.md` and the default binding follows it.
-
-### M3 Storage, search and images on disk
+### M2 Storage, search and images on disk
 
 SQLite schema, migrations, writer and reader threads, FTS5, the image file writer, the orphan sweep, the delete path, and the size reporting.
 
@@ -490,7 +452,7 @@ SQLite schema, migrations, writer and reader threads, FTS5, the image file write
 - Corruption drill: truncate the file, open, get a clear error, and the backup copy still opens.
 **Done when**: the numbers are in `docs/perf.md` and every case passes in CI.
 
-### M4 Paste-back and the probe
+### M3 Paste-back and the probe
 
 Writing text, HTML, files and images back to the clipboard; the probe grows commands to search and paste, so the whole loop works from a console before any UI exists.
 
@@ -501,7 +463,7 @@ Writing text, HTML, files and images back to the clipboard; the probe grows comm
 - A paste-back is not re-captured.
 **Done when**: he can copy something, run one probe command, and get it back on the clipboard.
 
-### M5 The shell
+### M4 The shell
 
 WPF palette, tray, hotkey service with both sources, settings, ignore-list editor, start with Windows, single instance.
 
@@ -514,7 +476,7 @@ WPF palette, tray, hotkey service with both sources, settings, ignore-list edito
 - Arabic search terms and Arabic text render correctly, RTL in the list.
 **Done when**: the app is usable end to end without the probe.
 
-### M6 Safety hardening and the audit
+### M5 Safety hardening and the audit
 
 The full exclusion behaviour in the shipped binary, including images, the ignore list end to end, the pause switch, clear history with vacuum, and an audit that nothing secret reaches a log or a crash dump.
 
@@ -527,7 +489,7 @@ The full exclusion behaviour in the shipped binary, including images, the ignore
 - Log review: no clipboard content in any log line, at any level.
 **Done when**: every case passes on Windows 10 and 11 and the results are in `docs/security-tests.md`.
 
-### M7 Packaging, hardening, v1.0
+### M6 Packaging, hardening, v1.0
 
 Installer or portable folder, uninstall that removes the store or keeps it by choice, diagnostics export with counters only, 72-hour soak, performance budget enforced, README with screenshots.
 
@@ -560,14 +522,14 @@ The CI runner has no interactive desktop, so anything that needs a real user ses
 
 | Metric | Target | Enforced at |
 | --- | --- | --- |
-| Copy to row visible in the list | under 150 ms p95 | M3 |
+| Copy to row visible in the list | under 150 ms p95 | M2 |
 | CPU, idle | under 0.3% | M5 |
-| CPU while copying 100 items a minute | under 2% | M3 |
-| Working set, tray only | under 80 MB | M5 |
-| Search at 50,000 rows | under 30 ms p95 | M3 |
-| Store per 10,000 text items | 20 to 40 MB | M3 |
-| Palette open, at 50,000 rows | under 100 ms to first paint | M5 |
-| Handles after 72 hours | no growth beyond 20 over the first hour | M7 |
+| CPU while copying 100 items a minute | under 2% | M2 |
+| Working set, tray only | under 80 MB | M4 |
+| Search at 50,000 rows | under 30 ms p95 | M2 |
+| Store per 10,000 text items | 20 to 40 MB | M2 |
+| Palette open, at 50,000 rows | under 100 ms to first paint | M4 |
+| Handles after 72 hours | no growth beyond 20 over the first hour | M6 |
 
 ---
 
@@ -575,9 +537,7 @@ The CI runner has no interactive desktop, so anything that needs a real user ses
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| `Win+V` cannot be taken on his machine | The chosen default does not work | The experiment settles it before the default ships; the fallback binding stays armed; the settings window says which source is live and why |
-| A security product blocks the keyboard hook | No `Win+V` | Detected at install and at runtime, reported once, fallback binding used; the app never silently stops responding to the hotkey |
-| The hook misses keys while an elevated window has focus | `Win+V` does nothing in admin apps | Measured by the experiment, stated in the README, and the tray icon can open the palette with a click instead |
+| Another program takes the chosen combination | The hotkey stops working and the palette seems gone | The registration result is checked at startup and on every change and reported in the tray and in settings; the previous binding keeps working; the default is restored if nothing arms; the tray icon always opens the palette with a click |
 | A password reaches the store because a program copies it without any flag | The exact failure section 3 exists to prevent | Flags first, ignore list on by default for RDP and VM consoles, pause switch, clear history, no network code. Section 8 states the residual exposure plainly |
 | Deleting a row but not its image file | A deleted picture stays readable on disk | One delete path that removes both, an orphan sweep at startup, and a test that asserts the file is gone (M3, M6) |
 | Unlimited retention with images | The images folder grows without limit | Size shown in settings, "delete all images" separate from "clear history", content hashing so the same picture is stored once |
@@ -601,9 +561,7 @@ The CI runner has no interactive desktop, so anything that needs a real user ses
 - **`AddClipboardFormatListener`**: the documented API that makes Windows post `WM_CLIPBOARDUPDATE` to a window on every clipboard change. Replaces the legacy viewer chain.
 - **Sequence number**: `GetClipboardSequenceNumber`, a counter Windows bumps on every clipboard change. It identifies a change, not the content.
 - **`DROPFILES`**: the header before a copied file list; it holds the offset to a double-null-terminated array of wide paths.
-- **`RegisterHotKey`**: registers a key combination with Windows so it is delivered to one window instead of the focused app. Fails when the shell already owns the combination.
-- **`WH_KEYBOARD_LL`**: a low-level keyboard hook that sees keystrokes before the target application and can swallow them. The only way to take a combination the shell reserved, and the reason section 9.2 is careful.
-- **UIPI**: User Interface Privilege Isolation, the rule that keeps a lower-integrity process from receiving input aimed at a higher-integrity one. It is why a hook misses keys while an admin window has focus.
+- **`RegisterHotKey`**: registers a key combination with Windows so it is delivered to one window instead of the focused app. First come, first served: it fails when another program, including the shell, already owns the combination.
 - **FTS5**: SQLite's full-text index. Stores tokenised words with positions, so a word search is an index lookup rather than a scan.
 - **Content-addressed file**: a file named by the hash of its contents, so identical content is stored once and the name proves what is inside.
 - **DPAPI**: Windows' per-user encryption API, the tool if the store is ever encrypted at rest.

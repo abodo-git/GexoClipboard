@@ -35,13 +35,16 @@ hashing stability and kind sensitivity; the caps and the character-boundary cut.
 
 ## Measured
 
-CI runs the suite on both platforms. The counts are in the Actions log; the
-numbers go here once the first green run is recorded.
+| What | Result |
+| --- | --- |
+| Tests | 46 tests, 0 failures, on Ubuntu and on Windows (`dotnet test`, Release) |
+| Build | `dotnet build GexoClip.sln -c Release`, clean on both platforms |
+| First green CI run | 11 Dec 2026, commit c711790 |
 
 ## What M1 does not do
 
-- No clipboard access. `GexoClip.Platform` is M3 onward.
-- No storage. `GexoClip.Store` is M3.
-- No UI, tray or hotkey. M5.
+- No clipboard access. `GexoClip.Platform` starts at M3.
+- No storage. `GexoClip.Store` is M2.
+- No UI, tray or hotkey. M4.
 - Images have their rules here (hash of the PNG, caps, dedupe) but nothing
   decodes or writes one yet.

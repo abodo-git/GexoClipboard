@@ -11,7 +11,7 @@ A Windows clipboard history manager: it keeps what you copy, text, copied file p
 - **Formats**: plain text, copied file paths (`CF_HDROP`), the HTML and URL formats, and images (`CF_DIB`, `CF_DIBV5`, `PNG`).
 - **Storage**: local SQLite with an FTS5 index for search. Images are files on disk named by their content hash, so the same picture is stored once; the database holds thumbnails, never the full image.
 - **Retention**: unlimited. Nothing is deleted automatically.
-- **Summon**: a configurable global hotkey, default `Win+V`, plus a tray icon. Starts with Windows, no administrator rights.
+- **Summon**: a configurable global hotkey, default `Ctrl+Shift+Alt+V`, plus a tray icon. Starts with Windows, no administrator rights.
 - **Paste back**: the item goes on the clipboard and you paste it. No auto-paste, no synthesized keystrokes.
 
 ## Keeping passwords out of the history
@@ -20,15 +20,11 @@ Password managers flag the copies they put on the clipboard so history tools ski
 
 A clipboard manager that ignored those flags would put every password you copy into a plain SQLite file under your user profile, readable by anything running as you, and returned by a search for the site name. Section 3 of the plan treats this as a requirement rather than a feature, and section 8 records what the store still exposes even with the flags honoured.
 
-## The `Win+V` question
+## The hotkey
 
-Windows owns `Win+V` for its own clipboard history, so `RegisterHotKey` cannot take it. The only route is a low-level keyboard hook that swallows the combination before the shell sees it, with Windows' own clipboard history off. That cannot be proven anywhere but on the machine it will run on, so the repository carries one experiment to settle it:
+Default `Ctrl+Shift+Alt+V`, configurable in settings. Every easier combination is already spoken for: Windows owns `Win+V` for its own clipboard history, `Win+Shift+V` cycles notifications, `Ctrl+Shift+V` is paste-as-plain-text in Chrome, Edge, Teams, Slack and Word, and `Alt+C` takes a menu key from the app you are in.
 
-```
-powershell -ExecutionPolicy Bypass -File .\tools\hotkey-experiment.ps1
-```
-
-It changes nothing, asks two questions, and writes `hotkey-report.txt` with a verdict line: `register_or_hook`, `hook`, or `fallback`. See [docs/hotkey.md](docs/hotkey.md).
+The hotkey goes through `RegisterHotKey`, which is first come, first served. When the combination is already taken the app says so in settings and in the tray and keeps the previous binding working, rather than going quiet. No keyboard hook, no synthesized keystrokes.
 
 ## Building and testing
 
@@ -47,9 +43,8 @@ The core library has no Windows dependency, so its tests run on Linux and Window
 | --- | --- | --- |
 | M0 | Plan and repository | done |
 | M1 | Core rules in C# with their tests | done |
-| M2 | The hotkey experiment | script ready, awaiting his run |
-| M3 | Storage, search, images on disk | next |
-| M4 | Paste-back and the console probe | |
-| M5 | The WPF shell: palette, tray, hotkey, settings | |
-| M6 | Safety hardening and the audit | |
-| M7 | Packaging and v1.0 | needs his approval before anything is published |
+| M2 | Storage, search, images on disk | next |
+| M3 | Paste-back and the console probe | |
+| M4 | The WPF shell: palette, tray, hotkey, settings | |
+| M5 | Safety hardening and the audit | |
+| M6 | Packaging and v1.0 | needs his approval before anything is published |
