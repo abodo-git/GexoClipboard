@@ -107,7 +107,7 @@ public static class DibImage
         {
             var frame = BitmapFrame.Create(new MemoryStream(png), BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
             frame.Freeze();
-            var source = frame.Format == PixelFormats.Bgra32
+            BitmapSource source = frame.Format == PixelFormats.Bgra32
                 ? frame
                 : new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0);
             if (source.CanFreeze) source.Freeze();
