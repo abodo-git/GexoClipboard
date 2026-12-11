@@ -19,7 +19,7 @@ This document is the plan. It records the decisions taken, the shape of the prog
 | Duplicate suppression | The clipboard sequence number, so one copy is processed once, plus a content hash so the same copy twice is one entry |
 | Formats read | `CF_UNICODETEXT`, `CF_HDROP` for file paths, `HTML Format`, `UniformResourceLocatorW`, and `CF_DIB`/`CF_DIBV5`/`PNG` for images |
 | Storage | SQLite with an FTS5 index for search. Images on disk as files keyed by content hash, thumbnails in the database |
-| Retention | Unlimited. Nothing is deleted automatically |
+| Retention | Unlimited by default, and nothing is ever deleted automatically unless he turns a cleanup rule on himself. Cleanup he runs by hand always shows what will go first |
 | Summon | A configurable global hotkey, default `Ctrl+Shift+Alt+V`, registered with `RegisterHotKey`, plus a tray icon |
 | Paste back | Copy only. The item goes on the clipboard and he pastes it. No `SendInput`, no auto-paste, nothing touching the foreground application |
 | Safety | Respect the Windows flag password managers set on their copies, and offer a per-application ignore list. Section 3. Not optional |
@@ -72,7 +72,7 @@ So:
 **Images follow the same rules, and they are easier to get wrong because they leave the database.**
 
 7. **An excluded copy stores no image file either.** The flag check happens before the image is read, so a screenshot or a picture copied from a password manager's window never becomes a file on disk. There is no temporary file, no cache entry and no thumbnail for it.
-8. **Deleting an entry deletes its file.** A row deleted from the palette, a row removed by "clear history", and a row removed by any future retention rule all delete the PNG on disk in the same operation, then vacuum the database so the thumbnail does not linger in a free page. Deleting the row alone would leave the picture readable in the images folder forever, which is the same failure as never deleting it.
+8. **Deleting an entry deletes its file.** A row deleted from the palette, a row removed by "clear history", and a row removed by a cleanup he runs (section 12) all delete the image file on disk in the same operation, then vacuum the database so the thumbnail does not linger in a free page. Deleting the row alone would leave the picture readable in the images folder forever, which is the same failure as never deleting it.
 9. **A startup sweep finds orphans.** Any image file with no row pointing at it is deleted at startup and counted, so a crash between "write the file" and "insert the row" cannot leave a picture behind.
 10. **The ignore list covers images.** An ignored program's screenshots and pictures are refused exactly like its text.
 
@@ -410,17 +410,43 @@ images\ab\abcdef0123456789...webp     the picture's content hash, then the exten
 - **Paste-back does not change.** The stored file, WebP or PNG, is decoded to a bitmap on selection and put on the clipboard as `PNG` and `CF_DIB`, so Word, Photoshop and Telegram paste it exactly as if it had been a PNG all along.
 - **The setting applies to new captures only.** Nothing already stored is re-encoded, rewritten or deleted by turning it on or off; the history he already has stays as it was written.
 
-## 12. Retention
+## 12. Retention and cleanup
 
-Unlimited, as decided: nothing is deleted automatically, no count cap, no age cap. What the plan still builds, because unlimited does not mean unbounded care:
+**Unlimited by default. Nothing is ever deleted automatically unless he turns a rule on himself.** With no rule configured, the store only grows: the app never decides on its own that something is old enough to go. That is the decision he made, and cleanup is the tool he reaches for, not a policy that runs behind him.
 
-- **Size and count in settings**, split between database and images, so the growth is visible rather than a surprise.
-- **Pinned items** are a way to keep something findable among tens of thousands; unpinned old items stay too, they just sort lower.
-- **Vacuum after deletion**: `PRAGMA incremental_vacuum` after any delete or clear, so deleted text and thumbnails do not linger in free pages.
-- **A "delete all images" action** separate from "clear history", because images are the bulk and someone may want to reclaim the space without losing text.
-- **No automatic pruning, ever**, unless he asks for it later. If a retention policy is added, the engine is a single class with one entry point, so it can be added without touching capture.
+### 12.1 The four ways to clean
 
----
+| Way | What it does |
+| --- | --- |
+| By age | Delete entries older than a date, or older than a number of days he picks |
+| By total size | Shrink the store to a size he names: oldest first, until it reaches that size |
+| By content type | Images only, or text only, so he can reclaim the bulk without losing the words |
+| Pinned or favourite entries | Never touched by any of the other three, whatever they say. The count of what was spared is shown in the preview |
+
+### 12.2 Nothing is deleted before he sees what will go
+
+The settings screen builds the plan first and shows three numbers before any confirm button does anything:
+
+1. **How many entries will be removed.**
+2. **How many bytes will be freed**, split between the database and the images folder.
+3. **The oldest and the newest entry that will be removed**, by preview and by time, so he can see the boundary rather than trust a count.
+
+The plan is recomputed if the store changed between the preview and the confirm, and the confirm button names the action ("delete 1,284 entries, 3.1 GB") rather than saying OK. Cancelling leaves everything as it was.
+
+### 12.3 Deletion is complete, in one operation
+
+The row, the image file and the thumbnail go together, then an incremental vacuum, so nothing lingers in free pages. There is no "hide the row and leave the file" mode: a hidden row whose file is still on disk is the same leak as no delete at all. One path implements delete for every caller (the palette's delete key, "clear history", "delete all images", and any cleanup rule), so there is one implementation and one set of tests for it. A pending WebP encode for a deleted row is cancelled (section 11), and the startup sweep still owns any file that lost its row to a crash (section 3, point 9).
+
+### 12.4 An automatic rule is an option, off until he turns it on
+
+If he wants cleanup to happen without him, it is a stored rule, for example "delete images older than 90 days" or "keep the store under 10 GB", that runs on a schedule he chooses. Rules are off by default, a new rule shows the same preview the first time it would delete anything, and every run is recorded in the settings window with the numbers it removed. A rule that cannot run (the database is busy, the store is smaller than the target) does nothing and says so, rather than retrying in a loop.
+
+### 12.5 What is built regardless
+
+- **Size and count in settings**, split between database and images, so growth is visible rather than a surprise.
+- **Pinned items** as a way to keep something findable among tens of thousands, and as what cleanup never touches.
+- **Incremental vacuum** after any deletion, so deleted text and thumbnails do not linger in free pages.
+- **No hidden state**: every deletion path ends with the file gone, the row gone, and the vacuum run.
 
 ## 13. Repository layout
 
@@ -467,7 +493,7 @@ The exclusion policy, the format parsers, hashing, caps, preview and duplicate r
 
 ### M2 Storage, search and images on disk
 
-SQLite schema, migrations, writer and reader threads, FTS5, the image file writer, the orphan sweep, the delete path, and the size reporting.
+SQLite schema, migrations, writer and reader threads, FTS5, the image file writer with the two-encode choice, the orphan sweep, the single delete path, the cleanup engine with its preview, and the size reporting.
 
 **Tests**
 - Insert, search, delete, pin, migrate from an empty file and from each older version.
@@ -475,6 +501,7 @@ SQLite schema, migrations, writer and reader threads, FTS5, the image file write
 - 50,000 text rows generated: search p95 under 30 ms, insert p95 under 5 ms.
 - Images: the same picture twice writes one file and one row; a delete removes both; a killed process between write and insert leaves an orphan that the sweep deletes; a 3,000-image store opens and searches in milliseconds.
 - Corruption drill: truncate the file, open, get a clear error, and the backup copy still opens.
+- Cleanup: by age, by size target reached oldest-first, by content type; pinned entries survive all three; the preview's count, byte total and oldest/newest boundary match what is actually deleted; a cancel deletes nothing; a store that changed between preview and confirm is re-planned; deleting an image row removes the row, the file and the thumbnail, and leaves no orphan.
 **Done when**: the numbers are in `docs/perf.md` and every case passes in CI.
 
 ### M3 Paste-back and the probe
@@ -566,6 +593,7 @@ The CI runner has no interactive desktop, so anything that needs a real user ses
 | A password reaches the store because a program copies it without any flag | The exact failure section 3 exists to prevent | Flags first, ignore list on by default for RDP and VM consoles, pause switch, clear history, no network code. Section 8 states the residual exposure plainly |
 | Deleting a row but not its image file | A deleted picture stays readable on disk | One delete path that removes both, an orphan sweep at startup, and a test that asserts the file is gone (M3, M6) |
 | Unlimited retention with images | The images folder grows without limit | Size shown in settings, "delete all images" separate from "clear history", content hashing so the same picture is stored once |
+| A cleanup deletes more history than he expected | He loses entries he wanted | Nothing runs automatically unless he switches a rule on; every cleanup shows the count, the bytes and the oldest and newest entry before it acts; pinned entries are never touched; a new rule previews on its first run; the confirm button names what it will delete |
 | Clipboard contention with other managers (Ditto, CopyQ, Windows history) | Lost or doubled entries | Retry budget, coalescing, dedupe by hash. Test with Windows clipboard history on and off |
 | Delayed rendering hangs a read | A copy lost, or a stalled thread | Dedicated thread, per-format caps, no read of formats we do not store |
 | CI cannot test interactive behaviour | Bugs found late on his machine | Probe commands, a written checklist, the flag test program run on both OS versions |
