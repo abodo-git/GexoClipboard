@@ -1,8 +1,8 @@
 using System.Text;
-using GexoClip.Core;
+using GexoClipboard.Core;
 using Xunit;
 
-namespace GexoClip.Core.Tests;
+namespace GexoClipboard.Core.Tests;
 
 /// <summary>
 /// The exclusion matrix from section 3 of the plan. Every combination of the four

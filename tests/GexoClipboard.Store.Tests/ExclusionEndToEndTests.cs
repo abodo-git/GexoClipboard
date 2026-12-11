@@ -1,8 +1,8 @@
-using GexoClip.Core;
-using GexoClip.Store;
+using GexoClipboard.Core;
+using GexoClipboard.Store;
 using Xunit;
 
-namespace GexoClip.Store.Tests;
+namespace GexoClipboard.Store.Tests;
 
 /// <summary>
 /// The promise the whole app rests on, proven through the real store: a copy that

@@ -1,8 +1,8 @@
-using GexoClip.Core;
-using GexoClip.Store;
+using GexoClipboard.Core;
+using GexoClipboard.Store;
 using Xunit;
 
-namespace GexoClip.Store.Tests;
+namespace GexoClipboard.Store.Tests;
 
 public class CleanupTests
 {

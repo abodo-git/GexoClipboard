@@ -1,6 +1,6 @@
-using GexoClip.Core;
+using GexoClipboard.Core;
 
-namespace GexoClip.Store;
+namespace GexoClipboard.Store;
 
 public sealed record CaptureOutcome(CaptureDecision Decision, DuplicateAction? Stored, long? Id)
 {
@@ -31,7 +31,7 @@ public sealed class CaptureService
     public CaptureService(ItemStore store, IEnumerable<string>? ignoreList = null, Func<long>? clock = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
-        _ignoreList = GexoClip.Core.IgnoreList.Normalize(ignoreList ?? GexoClip.Core.IgnoreList.Defaults);
+        _ignoreList = GexoClipboard.Core.IgnoreList.Normalize(ignoreList ?? GexoClipboard.Core.IgnoreList.Defaults);
         _clock = clock ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
     }
 

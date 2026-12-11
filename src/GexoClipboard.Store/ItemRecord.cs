@@ -1,7 +1,7 @@
 using System.Text.Json;
-using GexoClip.Core;
+using GexoClipboard.Core;
 
-namespace GexoClip.Store;
+namespace GexoClipboard.Store;
 
 /// <summary>One row of the store, as the palette and the cleanup engine see it.</summary>
 public sealed record ItemRecord

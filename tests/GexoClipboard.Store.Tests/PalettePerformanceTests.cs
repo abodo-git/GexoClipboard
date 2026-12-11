@@ -1,12 +1,12 @@
 using System.Diagnostics;
 using System.Text;
-using GexoClip.Core;
-using GexoClip.Store;
+using GexoClipboard.Core;
+using GexoClipboard.Store;
 using Microsoft.Data.Sqlite;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace GexoClip.Store.Tests;
+namespace GexoClipboard.Store.Tests;
 
 /// <summary>
 /// The palette's data path at a realistic worst case: 100,000 text entries and

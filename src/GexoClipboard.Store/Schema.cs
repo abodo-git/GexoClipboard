@@ -1,6 +1,6 @@
 using Microsoft.Data.Sqlite;
 
-namespace GexoClip.Store;
+namespace GexoClipboard.Store;
 
 /// <summary>
 /// The schema and its migrations. Forward only, numbered by

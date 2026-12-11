@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace GexoClip.Core;
+namespace GexoClipboard.Core;
 
 public sealed record DropFilesResult(
     bool Ok,

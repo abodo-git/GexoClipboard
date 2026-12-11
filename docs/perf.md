@@ -17,7 +17,7 @@ images folder 40 MB.
 | Search, two-character fallback | 3.2 ms | 5.1 ms | not budgeted, must stay usable |
 | Corpus build (one transaction, one index rebuild) | 5.1 s | 34.2 s | not budgeted |
 
-Run: [48875181357](https://github.com/abodo-git/GexoClip/actions/runs/48875181357),
+Run: [48875181357](https://github.com/abodo-git/GexoClipboard/actions/runs/48875181357),
 commit `8131dd7`, Ubuntu and Windows runners, both green.
 
 ### The number that changed the design
@@ -46,4 +46,4 @@ target is not signed off:
 | --- | --- |
 | Core tests | 46 tests, 0 failures on Ubuntu and Windows |
 | Store tests | 34 tests, 0 failures on Ubuntu and Windows |
-| Build | `dotnet build GexoClip.sln -c Release`, clean on both |
+| Build | `dotnet build GexoClipboard.sln -c Release`, clean on both |

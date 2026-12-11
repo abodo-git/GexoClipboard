@@ -1,6 +1,6 @@
-using GexoClip.Core;
+using GexoClipboard.Core;
 
-namespace GexoClip.Store;
+namespace GexoClipboard.Store;
 
 /// <summary>
 /// The images folder: one file per distinct picture, named from the picture's

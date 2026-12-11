@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace GexoClip.Core;
+namespace GexoClipboard.Core;
 
 public enum ItemKind
 {

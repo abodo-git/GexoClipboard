@@ -2,13 +2,13 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "GexoClip.Core", "src\GexoClip.Core\GexoClip.Core.csproj", "{A1000000-0000-0000-0000-000000000001}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "GexoClipboard.Core", "src\GexoClipboard.Core\GexoClipboard.Core.csproj", "{A1000000-0000-0000-0000-000000000001}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "GexoClip.Core.Tests", "tests\GexoClip.Core.Tests\GexoClip.Core.Tests.csproj", "{A1000000-0000-0000-0000-000000000002}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "GexoClipboard.Core.Tests", "tests\GexoClipboard.Core.Tests\GexoClipboard.Core.Tests.csproj", "{A1000000-0000-0000-0000-000000000002}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "GexoClip.Store", "src\GexoClip.Store\GexoClip.Store.csproj", "{A1000000-0000-0000-0000-000000000003}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "GexoClipboard.Store", "src\GexoClipboard.Store\GexoClipboard.Store.csproj", "{A1000000-0000-0000-0000-000000000003}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "GexoClip.Store.Tests", "tests\GexoClip.Store.Tests\GexoClip.Store.Tests.csproj", "{A1000000-0000-0000-0000-000000000004}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "GexoClipboard.Store.Tests", "tests\GexoClipboard.Store.Tests\GexoClipboard.Store.Tests.csproj", "{A1000000-0000-0000-0000-000000000004}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

@@ -20,8 +20,8 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - name: Restore
-        run: dotnet restore GexoClip.sln
+        run: dotnet restore GexoClipboard.sln
       - name: Build
-        run: dotnet build GexoClip.sln -c Release --no-restore
+        run: dotnet build GexoClipboard.sln -c Release --no-restore
       - name: Test
-        run: dotnet test GexoClip.sln -c Release --no-build --logger "console;verbosity=detailed"
+        run: dotnet test GexoClipboard.sln -c Release --no-build --logger "console;verbosity=detailed"

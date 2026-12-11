@@ -1,4 +1,4 @@
-namespace GexoClip.Core;
+namespace GexoClipboard.Core;
 
 /// <summary>
 /// The per-application ignore list. An entry is either an executable name

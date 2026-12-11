@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <IsPackable>false</IsPackable>
-    <RootNamespace>GexoClip.Store.Tests</RootNamespace>
+    <RootNamespace>GexoClipboard.Core.Tests</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
@@ -10,6 +10,6 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\GexoClip.Store\GexoClip.Store.csproj" />
+    <ProjectReference Include="..\..\src\GexoClipboard.Core\GexoClipboard.Core.csproj" />
   </ItemGroup>
 </Project>

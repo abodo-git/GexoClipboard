@@ -1,6 +1,6 @@
 using Microsoft.Data.Sqlite;
 
-namespace GexoClip.Store;
+namespace GexoClipboard.Store;
 
 /// <summary>
 /// Where the store lives: the database file and the images folder, both under
@@ -23,7 +23,7 @@ public sealed class StorePaths
     public string ImagesPath { get; }
 
     public static StorePaths Default => new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GexoClip"));
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GexoClipboard"));
 
     public void EnsureCreated()
     {

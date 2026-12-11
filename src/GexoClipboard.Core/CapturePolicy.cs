@@ -1,4 +1,4 @@
-namespace GexoClip.Core;
+namespace GexoClipboard.Core;
 
 /// <summary>
 /// What the clipboard reports about a copy, before any content is read.

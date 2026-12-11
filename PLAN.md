@@ -1,4 +1,6 @@
-# GexoClip: detailed plan
+# GexoClipboard: detailed plan
+
+جيسكو كليب بورد
 
 A Windows program that keeps a history of what he copies, text, copied file paths and images, and puts any of it back on the clipboard in one keystroke: it runs all the time, sits in the tray, opens from a global hotkey, and searches tens of thousands of entries instantly.
 
@@ -23,8 +25,11 @@ This document is the plan. It records the decisions taken, the shape of the prog
 | Summon | A configurable global hotkey, default `Ctrl+Shift+Alt+V`, registered with `RegisterHotKey`, plus a tray icon |
 | Paste back | Copy only. The item goes on the clipboard and he pastes it. No `SendInput`, no auto-paste, nothing touching the foreground application |
 | Safety | Respect the Windows flag password managers set on their copies, and offer a per-application ignore list. Section 3. Not optional |
-| Repository | Public, on `abodo-git`, named `GexoClip`. Created 11 Dec 2026 |
+| Repository | Public, on `abodo-git`, named `GexoClipboard`. Created as `GexoClip` on 11 Dec 2026, renamed on 12 Dec; GitHub keeps redirects from the old name |
+| Name in Arabic | جيسكو كليب بورد, and that is how it is written in anything user-facing in Arabic |
 | Release | No release and no packaged artifact without his explicit approval. Compiling and running tests freely |
+
+**The rename went all the way through.** The repository, the solution, the four projects, the namespaces, the assembly names and the store folder (`%LOCALAPPDATA%\GexoClipboard`) all say GexoClipboard, so nothing in the tree still carries the old word. It was mechanical, one pass over the file names and one over the text, and the suite is what proves it: CI builds and tests the renamed tree on every commit.
 
 **Why the default is not `Win+V`.** He asked for a shortcut that is easy to reach and does not collide with anything, and the obvious candidates are all taken. Windows owns `Win+V` for its own clipboard history, so `RegisterHotKey` fails on it with `ERROR_HOTKEY_ALREADY_REGISTERED` and cannot be made to work without a low-level keyboard hook. `Win+Shift+V` is what Windows uses to cycle notifications, the same conflict PowerToys hit when it defaulted its Advanced Paste feature to it. `Ctrl+Shift+V` is paste-as-plain-text in Chrome, Edge, Teams, Slack, Word and most editors, and a global registration takes it from all of them at once. `Alt+C` is easier to press but takes a menu key from every application that uses one. So the default is `Ctrl+Shift+Alt+V`, which nothing common uses, and the binding is configurable. Section 9.2.
 
@@ -58,13 +63,13 @@ When a password manager copies a password to the clipboard, it also sets a flag 
 
 Windows' own clipboard history honours the first three. CopyQ, AceText and other managers check all four. KeePass sets them by default; 1Password, Bitwarden and KeePassXC set at least some of them, and the exact set varies by version.
 
-**If GexoClip ignored these flags, every password he copies from his password manager would land in the history: in plain text, in a SQLite file under his user profile, readable by anything running as him, kept forever, and returned by a search for the site name.** That is the whole failure mode. A clipboard manager that ignores the flag is a password harvester that happens to be useful.
+**If GexoClipboard ignored these flags, every password he copies from his password manager would land in the history: in plain text, in a SQLite file under his user profile, readable by anything running as him, kept forever, and returned by a search for the site name.** That is the whole failure mode. A clipboard manager that ignores the flag is a password harvester that happens to be useful.
 
 So:
 
-1. **The check comes before any content is read.** Presence of `ExcludeClipboardContentFromMonitorProcessing` or `Clipboard Viewer Ignore` is checked with `IsClipboardFormatAvailable`; the two `DWORD` formats are read as four bytes each. Only if all four pass does GexoClip read the text. The secret is then never copied into GexoClip's memory at all.
+1. **The check comes before any content is read.** Presence of `ExcludeClipboardContentFromMonitorProcessing` or `Clipboard Viewer Ignore` is checked with `IsClipboardFormatAvailable`; the two `DWORD` formats are read as four bytes each. Only if all four pass does GexoClipboard read the text. The secret is then never copied into GexoClipboard's memory at all.
 2. **A skipped copy leaves no trace.** No row, no tombstone, no hash, no counter that names it, nothing in the log beyond a counter that a copy was skipped.
-3. **The per-application ignore list is the second line.** Some programs copy secrets without setting any flag: a browser's password field, a bank's page, a remote-desktop session, a virtual machine console. He can add any program to the ignore list, matched on its executable name, and GexoClip then records nothing from that program. RDP, VMware and VirtualBox are in the list by default, since they forward a whole other machine's clipboard.
+3. **The per-application ignore list is the second line.** Some programs copy secrets without setting any flag: a browser's password field, a bank's page, a remote-desktop session, a virtual machine console. He can add any program to the ignore list, matched on its executable name, and GexoClipboard then records nothing from that program. RDP, VMware and VirtualBox are in the list by default, since they forward a whole other machine's clipboard.
 4. **A pause switch.** Tray menu: pause capture for 10 minutes, 1 hour, or until resumed. The tray icon shows the paused state.
 5. **Nothing leaves the machine.** No network code in v1 at all. No telemetry, no sync, no crash upload.
 6. **A test proves it.** A Windows test program sets each flag, each combination, and each ignore-listed program's clipboard write, then asserts the store gained no row and no file (section 15, M5). This suite is a release gate, not an afterthought.
@@ -96,7 +101,7 @@ Section 8 records what the store still exposes even with all of this working, an
 
 - **Auto-paste.** Decided: copy only. No `SendInput`, no foreground-window juggling, no synthesized keystrokes. It is the one part that reaches into other applications and fails silently against elevated windows, and he does not want it.
 - **Cloud sync or cross-device history.** It is what makes a clipboard leak dangerous, and it is not asked for.
-- **Rich-text fidelity beyond HTML pass-through.** Word and browsers put HTML on the clipboard; GexoClip keeps it so a paste into a rich editor keeps formatting, but it does not convert between formats.
+- **Rich-text fidelity beyond HTML pass-through.** Word and browsers put HTML on the clipboard; GexoClipboard keeps it so a paste into a rich editor keeps formatting, but it does not convert between formats.
 - **OCR, image search, translation, per-item encryption, scripting, plugins.**
 - **macOS, Linux, phone.** Windows 10 and 11, x64 and arm64.
 - **Kernel drivers, input injection and keyboard hooks.** The hotkey uses `RegisterHotKey` and nothing else: no hook sees his keystrokes, no key is synthesized into another application.
@@ -123,18 +128,18 @@ Section 8 records what the store still exposes even with all of this working, an
 ### 6.1 Shape
 
 ```
-GexoClip.exe  (single WPF process, no elevation, tray, one instance)
+GexoClipboard.exe  (single WPF process, no elevation, tray, one instance)
   |
-  +-- GexoClip.App (WPF)            palette window, tray, settings, MVVM view models
-  +-- GexoClip.Platform             Win32 interop: clipboard, hotkey, tray,
+  +-- GexoClipboard.App (WPF)            palette window, tray, settings, MVVM view models
+  +-- GexoClipboard.Platform             Win32 interop: clipboard, hotkey, tray,
   |                                 process names, autostart, DPI
-  +-- GexoClip.Core                 no Windows dependency:
+  +-- GexoClipboard.Core                 no Windows dependency:
                                     exclusion policy, format parsers, hashing,
                                     caps, preview, duplicate rules, queries
-  +-- GexoClip.Store                SQLite: schema, migrations, FTS, image files
+  +-- GexoClipboard.Store                SQLite: schema, migrations, FTS, image files
 ```
 
-`GexoClip.Core` has no reference to WPF or Win32, which is what lets its tests run anywhere. `GexoClip.Platform` is the only place that calls into `user32.dll`. `GexoClip.Store` owns the database and the images folder and nothing else.
+`GexoClipboard.Core` has no reference to WPF or Win32, which is what lets its tests run anywhere. `GexoClipboard.Platform` is the only place that calls into `user32.dll`. `GexoClipboard.Store` owns the database and the images folder and nothing else.
 
 ### 6.2 One process
 
@@ -149,7 +154,7 @@ There is no service, no IPC and no second process. The app is a tray application
 
 ### 6.4 Why the clipboard calls are P/Invoke rather than `System.Windows.Clipboard`
 
-WPF's `Clipboard` class can read and write data objects, but it hides exactly what this program must control: the retry loop around `OpenClipboard`, the raw `HGLOBAL` bytes of `HTML Format` and `CF_DIB`, the `DWORD` values of the exclusion flags, and the sequence number. So `GexoClip.Platform` declares the Win32 functions it needs and works on handles and byte arrays. `System.Windows.Media.Imaging` is still used for DIB decoding, PNG encoding and thumbnails, because reimplementing WIC would be silly.
+WPF's `Clipboard` class can read and write data objects, but it hides exactly what this program must control: the retry loop around `OpenClipboard`, the raw `HGLOBAL` bytes of `HTML Format` and `CF_DIB`, the `DWORD` values of the exclusion flags, and the sequence number. So `GexoClipboard.Platform` declares the Win32 functions it needs and works on handles and byte arrays. `System.Windows.Media.Imaging` is still used for DIB decoding, PNG encoding and thumbnails, because reimplementing WIC would be silly.
 
 ---
 
@@ -163,7 +168,7 @@ The message loop only reads the sequence number and enqueues work. It never open
 
 ### 7.2 The sequence number
 
-`GetClipboardSequenceNumber()` increments on every clipboard change, whoever makes it. GexoClip keeps the last number it processed and drops an update whose number it has already seen.
+`GetClipboardSequenceNumber()` increments on every clipboard change, whoever makes it. GexoClipboard keeps the last number it processed and drops an update whose number it has already seen.
 
 The sequence number is not a content identity: copying the same text twice gives two different numbers. That is section 7.6's job.
 
@@ -180,14 +185,14 @@ while not OpenClipboard(IntPtr.Zero):
     Thread.Sleep(15 + attempt*5)   // total budget about 500 ms
 ```
 
-Nothing else in GexoClip calls `OpenClipboard`. If a program keeps the clipboard open past the budget, the copy is lost and the diagnostics counter records it, because the alternative is a hang.
+Nothing else in GexoClipboard calls `OpenClipboard`. If a program keeps the clipboard open past the budget, the copy is lost and the diagnostics counter records it, because the alternative is a hang.
 
 ### 7.5 Reading the content
 
 1. **Exclusion flags first** (section 3). Four checks, no content read.
 2. **The source program**: `GetClipboardOwner`, then `GetWindowThreadProcessId`, `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`, `QueryFullProcessImageNameW`. The executable name goes on the row; a full path only when the ignore list needs one. The owner can be null (some apps set the clipboard then exit), in which case the source is unknown and the ignore list cannot match, which is exactly why the flags come first.
 3. **`CF_HDROP`**: a `DROPFILES` struct followed by a double-null-terminated list of paths. Parsed into a list; the preview is the first path plus a count.
-4. **`HTML Format`**: a header of byte offsets (`StartHTML`, `EndHTML`, `StartFragment`, `EndFragment`) into the same buffer. The fragment between `StartFragment` and `EndFragment` is the real content. GexoClip keeps a rebuilt buffer for pasting back and extracts the fragment's text for display and search.
+4. **`HTML Format`**: a header of byte offsets (`StartHTML`, `EndHTML`, `StartFragment`, `EndFragment`) into the same buffer. The fragment between `StartFragment` and `EndFragment` is the real content. GexoClipboard keeps a rebuilt buffer for pasting back and extracts the fragment's text for display and search.
 5. **`UniformResourceLocatorW`** (`CFSTR_INETURL`): a URL dragged from a browser's address bar, sometimes without text.
 6. **Images**: `CF_DIB` and `CF_DIBV5`, or `PNG` when the source provides it (section 11).
 7. **`CF_UNICODETEXT`**: the fallback, and the searchable body for rich copies.
@@ -214,7 +219,7 @@ A SHA-256 over the kind plus the normalised payload identifies the content. The 
 
 ### 7.7 Our own writes
 
-Putting an item back on the clipboard fires the listener. That is not a copy he made, so GexoClip records the sequence number its own write produced and skips it. The hash of what was written is kept as a second guard. A paste-back must never reorder history or create an entry.
+Putting an item back on the clipboard fires the listener. That is not a copy he made, so GexoClipboard records the sequence number its own write produced and skips it. The hash of what was written is kept as a second guard. A paste-back must never reorder history or create an entry.
 
 ### 7.8 What capture must never do
 
@@ -229,7 +234,7 @@ Putting an item back on the clipboard fires the listener. That is not a copy he 
 
 ### 8.1 Location and pragmas
 
-`%LOCALAPPDATA%\GexoClip\`, with `history.db` and an `images\` folder. WAL:
+`%LOCALAPPDATA%\GexoClipboard\`, with `history.db` and an `images\` folder. WAL:
 
 ```sql
 PRAGMA journal_mode = WAL;
@@ -316,7 +321,7 @@ One writer connection on the capture thread, one reader connection on the UI thr
 - The content of a flagged or ignored copy, in any form, including image files.
 - Window titles, which often contain the document or page name and are not needed.
 - Full process paths, unless the ignore list is set to match on paths.
-- Anything from before GexoClip was installed. It starts with the next copy.
+- Anything from before GexoClipboard was installed. It starts with the next copy.
 
 ---
 
@@ -328,7 +333,7 @@ One process, no window at startup, tray icon, hotkey. The palette is a borderles
 
 ### 9.2 The hotkey
 
-`RegisterHotKey` registers one combination system-wide: while it is registered, Windows delivers that combination to GexoClip instead of to the focused application. That is the whole mechanism. No hook, no input injection, no permission beyond a normal user, and nothing of his typing passes through this program.
+`RegisterHotKey` registers one combination system-wide: while it is registered, Windows delivers that combination to GexoClipboard instead of to the focused application. That is the whole mechanism. No hook, no input injection, no permission beyond a normal user, and nothing of his typing passes through this program.
 
 **Default: `Ctrl+Shift+Alt+V`.** He asked for a shortcut that is easy to reach and does not collide with anything, and every easier combination is already spoken for:
 
@@ -355,7 +360,7 @@ Rules the app enforces:
 
 ### 9.4 Start with Windows, single instance
 
-Autostart writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\GexoClip`. No elevation, so no scheduled task. Windows' Startup Apps page can disable it, which is the user's right and is respected. Single instance through a named mutex; a second launch messages the first through a registered window message and exits.
+Autostart writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\GexoClipboard`. No elevation, so no scheduled task. Windows' Startup Apps page can disable it, which is the user's right and is respected. Single instance through a named mutex; a second launch messages the first through a registered window message and exits.
 
 ---
 
@@ -451,21 +456,21 @@ If he wants cleanup to happen without him, it is a stored rule, for example "del
 ## 13. Repository layout
 
 ```
-GexoClip/
+GexoClipboard/
   README.md
   PLAN.md
-  GexoClip.sln
+  GexoClipboard.sln
   docs/                     notes and measured numbers
   src/
-    GexoClip.Core/          no Windows dependency: exclusion policy, parsers,
+    GexoClipboard.Core/          no Windows dependency: exclusion policy, parsers,
                             hashing, caps, preview, duplicate rules, queries
-    GexoClip.Store/         SQLite schema, migrations, FTS, image files
-    GexoClip.Platform/      Win32: clipboard, hotkey, tray, process names,
+    GexoClipboard.Store/         SQLite schema, migrations, FTS, image files
+    GexoClipboard.Platform/      Win32: clipboard, hotkey, tray, process names,
                             autostart, DPI
-    GexoClip.App/           WPF: palette, settings, tray wiring, view models
+    GexoClipboard.App/           WPF: palette, settings, tray wiring, view models
   tests/
-    GexoClip.Core.Tests/    xUnit, runs on Linux and Windows
-    GexoClip.Probe/         console harness: capture, search, paste back, selftest
+    GexoClipboard.Core.Tests/    xUnit, runs on Linux and Windows
+    GexoClipboard.Probe/         console harness: capture, search, paste back, selftest
   .github/workflows/ci.yml
 ```
 
@@ -561,7 +566,7 @@ Installer or portable folder, uninstall that removes the store or keeps it by ch
 | --- | --- | --- |
 | Core unit | Exclusion decisions, format parsing, hashing, caps, preview, duplicate rules, query building | xUnit, run on Linux and Windows in CI |
 | Store tests | Schema, migrations, FTS, image files, the orphan sweep, delete paths | xUnit against a temporary database and folder |
-| Integration | Capture to store to search to paste back, with no UI | `GexoClip.Probe` command sequences in CI and on his machine |
+| Integration | Capture to store to search to paste back, with no UI | `GexoClipboard.Probe` command sequences in CI and on his machine |
 | Safety | The exclusion matrix, the ignore list, and the file-deletion rules, end to end | A dedicated test program (M6), run on Windows 10 and 11 |
 | Performance | Capture latency, search latency at 50,000 rows, CPU, memory, store size | `docs/perf.md`, updated every milestone |
 | Interactive | Hotkey, tray, focus, paste into real apps, DPI | A written checklist on his machine, since CI has no interactive desktop |

@@ -1,8 +1,8 @@
 using System.Globalization;
-using GexoClip.Core;
+using GexoClipboard.Core;
 using Microsoft.Data.Sqlite;
 
-namespace GexoClip.Store;
+namespace GexoClipboard.Store;
 
 public sealed record InsertOutcome(DuplicateAction Action, long Id);
 

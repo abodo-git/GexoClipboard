@@ -1,4 +1,6 @@
-# GexoClip
+# GexoClipboard
+
+جيسكو كليب بورد
 
 A Windows clipboard history manager: it keeps what you copy, text, copied file paths and images, and puts any of it back on the clipboard in one keystroke. It runs in the tray, opens from a global hotkey, and searches tens of thousands of entries instantly.
 
@@ -18,7 +20,7 @@ A Windows clipboard history manager: it keeps what you copy, text, copied file p
 
 ## Keeping passwords out of the history
 
-Password managers flag the copies they put on the clipboard so history tools skip them. GexoClip checks those flags before it reads any content, and records nothing from a flagged copy: no row, no hash, no image file, no log line. It also has a per-application ignore list, with remote-desktop and virtual-machine consoles on it by default, and a pause switch.
+Password managers flag the copies they put on the clipboard so history tools skip them. GexoClipboard checks those flags before it reads any content, and records nothing from a flagged copy: no row, no hash, no image file, no log line. It also has a per-application ignore list, with remote-desktop and virtual-machine consoles on it by default, and a pause switch.
 
 A clipboard manager that ignored those flags would put every password you copy into a plain SQLite file under your user profile, readable by anything running as you, and returned by a search for the site name. Section 3 of the plan treats this as a requirement rather than a feature, and section 8 records what the store still exposes even with the flags honoured.
 
@@ -33,11 +35,11 @@ The hotkey goes through `RegisterHotKey`, which is first come, first served. Whe
 Needs the .NET 8 SDK.
 
 ```
-dotnet build GexoClip.sln -c Release
-dotnet test GexoClip.sln
+dotnet build GexoClipboard.sln -c Release
+dotnet test GexoClipboard.sln
 ```
 
-`tests/GexoClip.Store.Tests` includes a benchmark that builds 100,000 text entries
+`tests/GexoClipboard.Store.Tests` includes a benchmark that builds 100,000 text entries
 and 5,000 images and prints the palette and search times; the numbers are in
 [docs/perf.md](docs/perf.md).
 

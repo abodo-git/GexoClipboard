@@ -15,15 +15,15 @@ gets into the store through the copy nobody updated.
 
 | Path | What it is |
 | --- | --- |
-| `src/GexoClip.Core/CapturePolicy.cs` | The exclusion decision: the four flags plus the source program in, capture or the reason to skip out |
-| `src/GexoClip.Core/IgnoreList.cs` | The per-application ignore list, with remote-desktop and virtual-machine consoles by default |
-| `src/GexoClip.Core/DropFiles.cs` | `CF_HDROP` parsing: the `DROPFILES` header and the double-null-terminated path list, wide or narrow |
-| `src/GexoClip.Core/HtmlFormat.cs` | `HTML Format` header parsing on bytes, fragment extraction, rebuilding a buffer for paste-back, HTML to plain text |
-| `src/GexoClip.Core/CapturedItem.cs` | Item kinds, the size caps, preview building, the content hash, the duplicate and burst rules |
+| `src/GexoClipboard.Core/CapturePolicy.cs` | The exclusion decision: the four flags plus the source program in, capture or the reason to skip out |
+| `src/GexoClipboard.Core/IgnoreList.cs` | The per-application ignore list, with remote-desktop and virtual-machine consoles by default |
+| `src/GexoClipboard.Core/DropFiles.cs` | `CF_HDROP` parsing: the `DROPFILES` header and the double-null-terminated path list, wide or narrow |
+| `src/GexoClipboard.Core/HtmlFormat.cs` | `HTML Format` header parsing on bytes, fragment extraction, rebuilding a buffer for paste-back, HTML to plain text |
+| `src/GexoClipboard.Core/CapturedItem.cs` | Item kinds, the size caps, preview building, the content hash, the duplicate and burst rules |
 
 ## Tests
 
-`tests/GexoClip.Core.Tests`, xUnit, run on Ubuntu and Windows in CI.
+`tests/GexoClipboard.Core.Tests`, xUnit, run on Ubuntu and Windows in CI.
 
 The suite that matters is `CapturePolicyTests`: all 16 combinations of the four
 flags must skip, each `DWORD` value is checked, and a flag must win over an
@@ -39,15 +39,15 @@ hashing stability and kind sensitivity; the caps and the character-boundary cut.
 | --- | --- |
 | Core tests | 46 tests, 0 failures, on Ubuntu and on Windows (`dotnet test`, Release) |
 | Store tests | 34 tests, 0 failures, on both platforms |
-| Build | `dotnet build GexoClip.sln -c Release`, clean on both platforms |
+| Build | `dotnet build GexoClipboard.sln -c Release`, clean on both platforms |
 | First green CI run | 11 Dec 2026, commit c711790 |
 
 Numbers from later milestones live in [perf.md](perf.md).
 
 ## What M1 does not do
 
-- No clipboard access. `GexoClip.Platform` starts at M3.
-- No storage. `GexoClip.Store` is M2.
+- No clipboard access. `GexoClipboard.Platform` starts at M3.
+- No storage. `GexoClipboard.Store` is M2.
 - No UI, tray or hotkey. M4.
 - Images have their rules here (hash of the PNG, caps, dedupe) but nothing
   decodes or writes one yet.

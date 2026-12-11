@@ -1,17 +1,17 @@
-using GexoClip.Core;
-using GexoClip.Store;
+using GexoClipboard.Core;
+using GexoClipboard.Store;
 using Xunit;
 
 [assembly: Xunit.CollectionBehavior(DisableTestParallelization = true)]
 
-namespace GexoClip.Store.Tests;
+namespace GexoClipboard.Store.Tests;
 
 /// <summary>A store in a throwaway folder, deleted when the test ends.</summary>
 public sealed class TempStore : IDisposable
 {
     public TempStore()
     {
-        Root = Path.Combine(Path.GetTempPath(), "gexoclip-tests", Guid.NewGuid().ToString("n"));
+        Root = Path.Combine(Path.GetTempPath(), "gexoclipboard-tests", Guid.NewGuid().ToString("n"));
         Paths = new StorePaths(Root);
         Store = new ItemStore(Paths);
         Store.Initialize();

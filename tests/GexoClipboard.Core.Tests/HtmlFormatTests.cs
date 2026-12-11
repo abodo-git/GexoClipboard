@@ -1,8 +1,8 @@
 using System.Text;
-using GexoClip.Core;
+using GexoClipboard.Core;
 using Xunit;
 
-namespace GexoClip.Core.Tests;
+namespace GexoClipboard.Core.Tests;
 
 public class HtmlFormatTests
 {
@@ -30,7 +30,7 @@ public class HtmlFormatTests
     {
         // A source URL with non-ASCII bytes shifts every offset; the parser must
         // work in bytes, not characters.
-        const string fragment = "مرحبا GexoClip";
+        const string fragment = "مرحبا GexoClipboard";
         var buffer = Encoding.UTF8.GetBytes(HtmlFormat.Build(fragment, "https://example.com/مر"));
         var extracted = HtmlFormat.Extract(buffer);
         Assert.True(extracted.Ok);

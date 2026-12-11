@@ -1,7 +1,7 @@
 using System.Text;
-using GexoClip.Core;
+using GexoClipboard.Core;
 
-namespace GexoClip.Store;
+namespace GexoClipboard.Store;
 
 public enum CleanupMode
 {

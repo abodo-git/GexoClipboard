@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace GexoClip.Core;
+namespace GexoClipboard.Core;
 
 public sealed record HtmlFormatHeader(
     bool Ok,
