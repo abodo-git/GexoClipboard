@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <future>
+#include <memory>
 #include <string>
 #include <utility>
 

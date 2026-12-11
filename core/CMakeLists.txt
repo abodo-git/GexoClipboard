@@ -47,6 +47,7 @@ if(WIN32)
     src/win/clipboard_writer.cpp
   )
   target_link_libraries(gxclip_win PUBLIC gxclip_common user32)
+  target_compile_definitions(gxclip_win PUBLIC _WIN32_WINNT=0x0601)
 
   add_executable(gxclip_probe tools/gxclip_probe.cpp)
   target_link_libraries(gxclip_probe PRIVATE gxclip_win)

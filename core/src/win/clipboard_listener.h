@@ -19,6 +19,10 @@ class ClipboardListener {
  public:
   using Callback = std::function<void(unsigned long sequence)>;
 
+  // Holds the callback for the window procedure, which is a free function and
+  // so cannot reach a private member. Defined in the .cpp.
+  struct State;
+
   ClipboardListener() = default;
   ClipboardListener(const ClipboardListener&) = delete;
   ClipboardListener& operator=(const ClipboardListener&) = delete;
@@ -29,8 +33,6 @@ class ClipboardListener {
   bool running() const { return running_.load(); }
 
  private:
-  struct State;  // holds the callback; defined in the .cpp
-
   void ThreadMain();
 
   State* state_ = nullptr;
