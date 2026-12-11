@@ -24,4 +24,4 @@ jobs:
       - name: Build
         run: dotnet build GexoClip.sln -c Release --no-restore
       - name: Test
-        run: dotnet test GexoClip.sln -c Release --no-build --logger "console;verbosity=normal"
+        run: dotnet test GexoClip.sln -c Release --no-build --logger "console;verbosity=detailed"
