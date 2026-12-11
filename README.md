@@ -38,4 +38,26 @@ docs/    notes and measured numbers
 
 ## Building and testing
 
-Nothing to build yet. The commands land with M1 and go here.
+```
+cmake -S core -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+./build/gxclip_tests          # portable: parsing, the exclusion policy, hashing, caps
+```
+
+On Windows use `-A x64` and run `build\Release\gxclip_tests.exe`. The console
+harness needs a real desktop:
+
+```
+gxclip_probe.exe selftest                      # write, read back, report
+gxclip_probe.exe capture-once                  # print what is on the clipboard now
+gxclip_probe.exe watch --seconds 20            # print each copy as it happens
+gxclip_probe.exe watch --ignore keepass.exe    # with a program ignored
+```
+
+CI builds and runs the portable tests on Linux and Windows, and runs the
+clipboard harness on Windows, skipping it when the runner has no desktop.
+
+## Milestones
+
+M0 (plan and repository) and M1 (capture core) are done. See
+[docs/m1-capture.md](docs/m1-capture.md) for what M1 covers and what it measured.
