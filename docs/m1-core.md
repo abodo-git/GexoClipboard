@@ -37,9 +37,12 @@ hashing stability and kind sensitivity; the caps and the character-boundary cut.
 
 | What | Result |
 | --- | --- |
-| Tests | 46 tests, 0 failures, on Ubuntu and on Windows (`dotnet test`, Release) |
+| Core tests | 46 tests, 0 failures, on Ubuntu and on Windows (`dotnet test`, Release) |
+| Store tests | 34 tests, 0 failures, on both platforms |
 | Build | `dotnet build GexoClip.sln -c Release`, clean on both platforms |
 | First green CI run | 11 Dec 2026, commit c711790 |
+
+Numbers from later milestones live in [perf.md](perf.md).
 
 ## What M1 does not do
 

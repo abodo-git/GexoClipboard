@@ -34,8 +34,12 @@ Needs the .NET 8 SDK.
 
 ```
 dotnet build GexoClip.sln -c Release
-dotnet test tests/GexoClip.Core.Tests/GexoClip.Core.Tests.csproj
+dotnet test GexoClip.sln
 ```
+
+`tests/GexoClip.Store.Tests` includes a benchmark that builds 100,000 text entries
+and 5,000 images and prints the palette and search times; the numbers are in
+[docs/perf.md](docs/perf.md).
 
 The core library has no Windows dependency, so its tests run on Linux and Windows; CI does both.
 
@@ -45,8 +49,8 @@ The core library has no Windows dependency, so its tests run on Linux and Window
 | --- | --- | --- |
 | M0 | Plan and repository | done |
 | M1 | Core rules in C# with their tests | done |
-| M2 | Storage, search, images on disk | next |
-| M3 | Paste-back and the console probe | |
+| M2 | Storage, search, images on disk, cleanup | done, numbers in [docs/perf.md](docs/perf.md) |
+| M3 | Paste-back and the console probe | next |
 | M4 | The WPF shell: palette, tray, hotkey, settings | |
 | M5 | Safety hardening and the audit | |
 | M6 | Packaging and v1.0 | needs his approval before anything is published |
