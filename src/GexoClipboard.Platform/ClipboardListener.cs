@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Diagnostics;
 
 namespace GexoClipboard.Platform;

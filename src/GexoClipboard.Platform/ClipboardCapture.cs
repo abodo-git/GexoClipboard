@@ -1,3 +1,5 @@
+using System.Threading;
+using System.Collections.Generic;
 using System.Diagnostics;
 using GexoClipboard.Core;
 using GexoClipboard.Store;

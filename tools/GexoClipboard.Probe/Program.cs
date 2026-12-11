@@ -10,6 +10,11 @@
 //
 // Exit codes: 0 fine, 1 failure, 77 no interactive desktop (a runner without one).
 
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Collections.Generic;
 using System.Diagnostics;
 using GexoClipboard.Core;
 using GexoClipboard.Platform;
