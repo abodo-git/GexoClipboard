@@ -74,27 +74,19 @@ internal static class Program
         };
     }
 
+    /// <summary>
+    /// A session with no interactive desktop has no clipboard to open. Writing one
+    /// short string is the cheapest honest test, and it is why the probe says the
+    /// clipboard was touched.
+    /// </summary>
     private static bool HasDesktop()
     {
         for (int attempt = 0; attempt < 5; attempt++)
         {
-            using var scope = OpenProbe();
-            if (scope) return true;
+            if (ClipboardWriter.SetText("gexoclipboard probe").Ok) return true;
             Thread.Sleep(50);
         }
         return false;
-    }
-
-    private static bool OpenProbe()
-    {
-        // A tiny helper so the desktop check does not need the internal scope type.
-        return ClipboardWriter.CurrentSequenceNumber() >= 0 && TryTouchClipboard();
-    }
-
-    private static bool TryTouchClipboard()
-    {
-        var result = ClipboardWriter.SetText("gexoclipboard probe");
-        return result.Ok;
     }
 
     private static int Selftest(ItemStore store)
