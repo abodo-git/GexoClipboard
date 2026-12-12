@@ -25,7 +25,6 @@ internal static class Program
         using var single = new Mutex(true, @"Local\GexoClipboard", out bool isFirst);
         if (!isFirst) return 0;
 
-        bool warm = args.Contains("--warm");
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var host = new AppHost(Dispatcher.CurrentDispatcher, new StorePaths(storeRoot));
         var armed = host.ArmConfiguredHotkey();
