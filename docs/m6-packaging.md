@@ -70,6 +70,32 @@ What that means for the soak, in two rules that belong next to this table:
   plan's rule is 20 handles after the first hour, and it gets set from his 72-hour numbers
   rather than from tonight.
 
+## The CI guards, and watching them fail
+
+Four measurement steps once failed silently for hours because a `RuntimeIdentifier` in the app
+project moved the built exe into a `win-x64` subfolder and every one of those steps had
+`continue-on-error`. The job stayed green while producing nothing, which is worse than a red
+build.
+
+Two changes came out of it. The runtime identifier lives on the publish command only, so the exe
+is where the steps expect it, and the Windows job now starts with a step that has no
+`continue-on-error` and fails outright when the app is not at that path.
+
+That guard was then watched failing, because a guard nobody has seen fail might be checking the
+wrong thing. A scratch branch pointed it at `...\win-x64\GexoClipboard.exe`, a pull request
+opened the run, and the job went red at that step with:
+
+```
+the app is not at .\src\GexoClipboard.App\bin\Release\net8.0-windows\win-x64\GexoClipboard.exe;
+listing what is there instead:
+##[error]Process completed with exit code 1.
+```
+
+Run 48936860036. The pull request was closed and its branch deleted immediately afterwards; main
+was never red. The same reasoning applies to the screenshot step, which now fails when the PNG
+is smaller than 20 KB, because a blank window compresses to a few kilobytes and that is exactly
+how the first attempt at the picture went wrong.
+
 ## The soak
 
 `gxcbprobe soak --minutes N` copies through the real clipboard for N minutes, then reports rows
