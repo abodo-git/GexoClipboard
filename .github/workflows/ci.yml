@@ -36,7 +36,7 @@ jobs:
         # A wrong path here once made four measurement steps fail silently under
         # continue-on-error, which is worse than a red build. This one has no continue-on-error.
         run: |
-          $app = ".\src\GexoClipboard.App\bin\Release\net8.0-windows\GexoClipboard.exe"
+          $app = ".\src\GexoClipboard.App\bin\Release\net8.0-windows\win-x64\GexoClipboard.exe"
           if (-not (Test-Path $app)) {
             Write-Host "the app is not at $app; listing what is there instead:"
             Get-ChildItem ".\src\GexoClipboard.App\bin\Release" -Recurse -Filter *.exe | Select-Object FullName
