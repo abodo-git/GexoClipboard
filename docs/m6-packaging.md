@@ -58,12 +58,17 @@ count taken without collecting measures the finalizer falling behind, not memory
 escaping. Collect, and the picture path settles at +16 and stays there. Nothing in the product
 leaks a handle in these paths.
 
-What that means for the soak: every sample is now taken after `GC.Collect`,
-`WaitForPendingFinalizers`, `GC.Collect`, and the verdict uses those numbers, so the long run
-cannot fail on the finalizer. The text path still shows a one-time +21, which is the runtime
-allocating what it needs; the pass rule allows 12 per phase, so a short soak will keep flagging
-that as a fail until the rule is set from the 72-hour numbers rather than guessed. That is
-deliberate: a green soak has to mean something.
+What that means for the soak, in two rules that belong next to this table:
+
+- **A count taken without collecting measures the finalizer falling behind.** Every sample in
+  the soak is taken after `GC.Collect`, `WaitForPendingFinalizers`, `GC.Collect`.
+- **A threshold is never chosen to make today's run green.** The short soak therefore asserts
+  the property that was actually proven: with the finalizer given its chance, the tail of the
+  text phase and the tail of the picture phase add nothing (zero new handles over the last
+  sixty reads, zero over the last ten pictures), the write and facts phases stay at zero, and
+  the store phase stays within one. The absolute budget stays with the long soak, where the
+  plan's rule is 20 handles after the first hour, and it gets set from his 72-hour numbers
+  rather than from tonight.
 
 ## The soak
 

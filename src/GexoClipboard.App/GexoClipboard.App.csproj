@@ -9,8 +9,6 @@
 
     <!-- The portable folder: one executable next to its settings and store, no installer, no
          registry, nothing in Program Files. Publishing needs the .NET 8 desktop runtime. -->
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <SelfContained>false</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <PublishReadyToRun>false</PublishReadyToRun>
     <DebugType>none</DebugType>

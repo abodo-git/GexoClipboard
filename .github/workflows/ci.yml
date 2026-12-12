@@ -32,6 +32,17 @@ jobs:
         run: dotnet build GexoClipboard.sln -c Release
       - name: Tests
         run: dotnet test GexoClipboard.sln -c Release --no-build --logger "console;verbosity=detailed"
+      - name: The app is where the steps expect it
+        # A wrong path here once made four measurement steps fail silently under
+        # continue-on-error, which is worse than a red build. This one has no continue-on-error.
+        run: |
+          $app = ".\src\GexoClipboard.App\bin\Release\net8.0-windows\GexoClipboard.exe"
+          if (-not (Test-Path $app)) {
+            Write-Host "the app is not at $app; listing what is there instead:"
+            Get-ChildItem ".\src\GexoClipboard.App\bin\Release" -Recurse -Filter *.exe | Select-Object FullName
+            exit 1
+          }
+          Write-Host "app found at $app"
       - name: Clipboard probe
         # The runner may have no interactive desktop. The probe exits 77 for that and
         # says so, rather than a synthetic test pretending to cover a real clipboard.
