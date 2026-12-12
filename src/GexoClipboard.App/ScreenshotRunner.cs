@@ -3,13 +3,16 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using GexoClipboard.Store;
 
 namespace GexoClipboard.App;
 
 /// <summary>
-/// Renders the palette to a PNG without showing it on screen, so the README can carry a picture
-/// of the real window instead of a drawing of one. Only used to produce documentation.
+/// Renders the palette to a PNG for the README, without showing it on screen where anyone could
+/// see it: the window is created at -20000,-20000, never activated, and closed again. It has to
+/// be shown off screen rather than merely created, because a window that was never shown has
+/// never laid its content out and renders as a blank rectangle.
 /// </summary>
 internal static class ScreenshotRunner
 {
@@ -29,21 +32,32 @@ internal static class ScreenshotRunner
                 {
                     ShowInTaskbar = false,
                     ShowActivated = false,
+                    WindowStyle = WindowStyle.None,
+                    Left = -20000,
+                    Top = -20000,
                 };
-                var helper = new System.Windows.Interop.WindowInteropHelper(window);
-                helper.EnsureHandle();
-                window.WarmLayout();
+                window.Show();
                 window.UpdateLayout();
 
-                var root = (FrameworkElement)window.Content;
-                int width = (int)Math.Ceiling(root.ActualWidth > 0 ? root.ActualWidth : 720);
-                int height = (int)Math.Ceiling(root.ActualHeight > 0 ? root.ActualHeight : 520);
+                // One dispatcher pass at ContextIdle, so the layout and the render have actually
+                // happened before the pixels are taken.
+                var frame = new DispatcherFrame();
+                Dispatcher.CurrentDispatcher.BeginInvoke(
+                    DispatcherPriority.ContextIdle,
+                    new Action(() => frame.Continue = false));
+                Dispatcher.PushFrame(frame);
+                window.UpdateLayout();
+
+                int width = (int)Math.Ceiling(window.ActualWidth > 0 ? window.ActualWidth : 720);
+                int height = (int)Math.Ceiling(window.ActualHeight > 0 ? window.ActualHeight : 520);
                 var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-                bitmap.Render(root);
+                bitmap.Render(window);
+
                 var encoder = new PngBitmapEncoder();
                 encoder.Frames.Add(BitmapFrame.Create(bitmap));
                 using (var stream = File.Create(outPath)) encoder.Save(stream);
-                Console.WriteLine($"screenshot_written={outPath} width={width} height={height}");
+
+                Console.WriteLine($"screenshot_written={outPath} width={width} height={height} bytes={new FileInfo(outPath).Length}");
                 model.Dispose();
                 window.Close();
                 result = 0;

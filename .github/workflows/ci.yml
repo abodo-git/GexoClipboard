@@ -88,7 +88,12 @@ jobs:
           $store = "$env:TEMP\gexoclipboard-measure-200"
           $shot = "$env:RUNNER_TEMP\palette.png"
           $p = Start-Process -FilePath $app -ArgumentList @('--screenshot','--store',$store,'--out',$shot) -NoNewWindow -Wait -PassThru
-          if (Test-Path $shot) { Write-Host "screenshot_bytes=$((Get-Item $shot).Length)" } else { Write-Host "screenshot: not written, exit $($p.ExitCode)" }
+          if (-not (Test-Path $shot)) { Write-Host "screenshot: not written, exit $($p.ExitCode)"; exit 1 }
+          $bytes = (Get-Item $shot).Length
+          Write-Host "screenshot_bytes=$bytes"
+          # A palette with rows in it does not compress to a couple of kilobytes. The first
+          # attempt rendered a blank window and this is what would have caught it.
+          if ($bytes -lt 20000) { Write-Host "screenshot: $bytes bytes is a blank window, not a palette"; exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
