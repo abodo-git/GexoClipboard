@@ -138,6 +138,7 @@ internal static class MeasureRunner
             dispatcher.Invoke(() => { }, DispatcherPriority.Render);
             stopwatch.Stop();
             pressToDrawn.Add(stopwatch.Elapsed.TotalMilliseconds);
+            Console.WriteLine($"hotkey_press_sample_ms: {stopwatch.Elapsed.TotalMilliseconds:F1}");
             host.ClosePalette(restoreFocus: false);
         }
 
@@ -145,7 +146,9 @@ internal static class MeasureRunner
         var openToDrawn = new List<double>();
         for (int i = 0; i < 5; i++)
         {
-            openToDrawn.Add(host.OpenPaletteAndMeasure());
+            double openMs = host.OpenPaletteAndMeasure();
+            openToDrawn.Add(openMs);
+            Console.WriteLine($"open_call_sample_ms: {openMs:F1}");
             host.ClosePalette(restoreFocus: false);
         }
 
