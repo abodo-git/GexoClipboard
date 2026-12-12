@@ -68,6 +68,14 @@ jobs:
           $p = Start-Process -FilePath $probe -ArgumentList @('soak','--minutes','3','--store',"$env:TEMP\gxcbsoak") -NoNewWindow -Wait -PassThru
           if ($p.ExitCode -eq 77) { Write-Host "soak: no interactive desktop on this runner, nothing soaked here" }
           elseif ($p.ExitCode -ne 0) { Write-Host "soak: failed, exit $($p.ExitCode)" }
+      - name: Publish the portable folder
+        # Built, listed and sized here. Not uploaded as an artifact and not released: nothing is
+        # packaged for him without his explicit approval.
+        run: |
+          dotnet publish src\GexoClipboard.App -c Release -r win-x64 --self-contained false -o publish
+          Get-ChildItem publish | Select-Object Name, Length | Format-Table -AutoSize
+          $total = (Get-ChildItem publish -Recurse -File | Measure-Object -Property Length -Sum).Sum
+          Write-Host ("portable_folder_bytes=" + $total)
       - name: Shell measurements
         # The three numbers the shell has to prove, on the same code path the hotkey uses.
         continue-on-error: true

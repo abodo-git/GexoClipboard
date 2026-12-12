@@ -6,6 +6,19 @@
     <RootNamespace>GexoClipboard.App</RootNamespace>
     <AssemblyName>GexoClipboard</AssemblyName>
     <StartupObject>GexoClipboard.App.Program</StartupObject>
+
+    <!-- The portable folder: one executable next to its settings and store, no installer, no
+         registry, nothing in Program Files. Publishing needs the .NET 8 desktop runtime. -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <Version>0.9.0</Version>
+    <Product>GexoClipboard</Product>
+    <Company>abodo-git</Company>
+    <Description>Clipboard history that respects a password manager's exclusion flags.</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\GexoClipboard.Platform\GexoClipboard.Platform.csproj" />
