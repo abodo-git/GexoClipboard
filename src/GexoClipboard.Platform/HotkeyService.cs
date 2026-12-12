@@ -105,6 +105,8 @@ public sealed class Win32HotkeyRegistrar : IHotkeyRegistrar, IDisposable
     private readonly object _gate = new();
     private readonly Thread _thread;
     private readonly ManualResetEventSlim _ready = new(false);
+    private static int _instances;
+    private readonly string _className = "GexoClipboardHotkeyWindow" + Interlocked.Increment(ref _instances).ToString(System.Globalization.CultureInfo.InvariantCulture);
     private NativeMethods.WndProc? _windowProc;
     private IntPtr _window = IntPtr.Zero;
     private string? _startError;
@@ -220,11 +222,11 @@ public sealed class Win32HotkeyRegistrar : IHotkeyRegistrar, IDisposable
             cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.WNDCLASSEX>(),
             lpfnWndProc = _windowProc,
             hInstance = NativeMethods.GetModuleHandleW(null),
-            lpszClassName = "GexoClipboardHotkeyWindow",
+            lpszClassName = _className,
         };
         NativeMethods.RegisterClassExW(ref windowClass);
 
-        _window = NativeMethods.CreateWindowExW(0, "GexoClipboardHotkeyWindow", "GexoClipboard hotkey", 0,
+        _window = NativeMethods.CreateWindowExW(0, _className, "GexoClipboard hotkey", 0,
             0, 0, 0, 0, NativeMethods.HWND_MESSAGE, IntPtr.Zero, windowClass.hInstance, IntPtr.Zero);
         if (_window == IntPtr.Zero) _startError = "could not create the hotkey window";
         _ready.Set();
