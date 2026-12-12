@@ -596,6 +596,47 @@ internal static class Program
             return after - before;
         }
 
+        // The image path is the one that uses WPF's imaging stack, so it gets its own phases:
+        // encoding a picture, then putting one on the clipboard and reading it back.
+        int EncodePhase(int count)
+        {
+            process.Refresh();
+            int before = process.HandleCount;
+            for (int i = 0; i < count; i++)
+            {
+                TinyPng((byte)(i % 256), 0x40, 0x90);
+                Thread.Sleep(20);
+            }
+            process.Refresh();
+            int after = process.HandleCount;
+            Console.WriteLine($"phase_encode handles_before={before} handles_after={after} delta={after - before} encodes={count}");
+            return after - before;
+        }
+
+        int ImagePhase(int count)
+        {
+            process.Refresh();
+            int before = process.HandleCount;
+            for (int i = 0; i < count; i++)
+            {
+                ClipboardWriter.SetImage(TinyPng((byte)(i % 256), 0x40, 0x90));
+                Thread.Sleep(60);
+                reader.ReadInto(service);
+                Thread.Sleep(60);
+                if ((i + 1) % 5 == 0)
+                {
+                    process.Refresh();
+                    Console.WriteLine($"phase_image_at_{i + 1}={process.HandleCount} growth={process.HandleCount - before}");
+                }
+            }
+            process.Refresh();
+            int after = process.HandleCount;
+            Console.WriteLine($"phase_image handles_before={before} handles_after={after} delta={after - before} images={count}");
+            return after - before;
+        }
+
+        int encodeDelta = 0;
+        int imageDelta = 0;
         int writeDelta = 0;
         int readDelta = 0;
         int skippedDelta = 0;
@@ -652,6 +693,8 @@ internal static class Program
             readDelta = ReadPhase(240);
             skippedDelta = ReadSkippedPhase(120);
             storeDelta = StorePhase(120);
+            encodeDelta = EncodePhase(30);
+            imageDelta = ImagePhase(30);
             int mixedCopies = Math.Max(20, minutes * 100);
             mixedDelta = MixedPhase(mixedCopies);
         }
