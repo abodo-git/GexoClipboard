@@ -531,6 +531,13 @@ WPF palette, tray, hotkey service with both sources, settings, ignore-list edito
 - Settings persist across restart; a combination that cannot be armed is reported with the reason and the fallback stays live.
 - DPI: 100%, 150%, two monitors with different scaling.
 - Arabic search terms and Arabic text render correctly, RTL in the list.
+**Built**
+- `GexoClipboard.App`, a WPF shell with no third-party UI library: the palette (search box, virtualised list, thumbnails for images, footer with the keys), the tray icon through `Shell_NotifyIcon` with its own popup menu, the hotkey service, the settings window with the hotkey test, the ignore-list editor and the cleanup preview, and single-instance startup.
+- The palette opens on the hotkey, on a tray click, or on the second instance's message; Enter copies the selected row back and closes, Esc closes, Delete asks before removing a row and its image file.
+- Focus memory: the window that had focus when the palette opened is the one that gets it back when the palette closes.
+
+**Measured** (see [docs/m4-shell.md](docs/m4-shell.md) for the numbers and the tree they came from): hotkey press to rows drawn, the arming result at the default binding, the conflict result when another holder owns a combination, and whether focus came back.
+
 **Done when**: the app is usable end to end without the probe.
 
 ### M5 Safety hardening and the audit

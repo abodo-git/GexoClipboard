@@ -1,0 +1,109 @@
+# M4: the shell, measured
+
+The three things M4 has to prove are numbers, not claims: how long the palette takes to
+show rows after the hotkey fires, what happens to the hotkey when the combination is taken,
+and whether focus goes back where it came from. This file records what was measured, on
+which tree, and what could not be measured on a hosted runner.
+
+**Tree:** commit `61f8286`, CI run [48910543595](https://github.com/abodo-git/GexoClipboard/actions/runs/48910543595),
+Windows job on `windows-2025-vs2026` (Windows Server 2025 image, .NET 8, software rendering,
+no GPU). Command: `GexoClipboard.exe --measure --store <temp>`, the same binary the hotkey
+runs in, with capture left off so the numbers are the shell's own.
+
+## 1. Hotkey press to rows drawn
+
+Five presses of the real hotkey, each timed from the press to the moment the palette is
+visible with its rows laid out (`DispatcherPriority.Render` drained, not just the query
+returned):
+
+| Press | ms |
+| --- | --- |
+| 1 (cold) | 1208.4 |
+| 2 | 90.1 |
+| 3 | 77.6 |
+| 4 | 87.1 |
+| 5 | 89.1 |
+
+Median 89.1 ms, worst 1208.4 ms. The first press carries the whole cold start of WPF:
+first window, first template, first thumbnail decoder. Every press after it is 78 to 90 ms.
+
+The same measurement taken from the call that opens the palette, so the hotkey message
+and its dispatch are excluded:
+
+| Call | ms |
+| --- | --- |
+| 1 | 50.8 |
+| 2 | 37.2 |
+| 3 | 32.6 |
+| 4 | 49.1 |
+| 5 | 46.4 |
+
+Median 46.4 ms. So roughly 40 ms of the warm press is the palette itself, and the rest is
+the window coming up. The plan's budget is under 100 ms to first paint at 50,000 rows;
+the palette data path measured 0.1 to 0.2 ms for the first page at 200 rows here and at
+125,000 rows in `docs/perf.md`, so the budget is not what is being spent.
+
+What this does not prove: a warm machine after a cold boot, a machine with a discrete GPU,
+or 50,000 rows in the shell's own list (this run seeded 200). The cold-start second is the
+honest worst case and it is the one that matters for the first hotkey press after login.
+
+## 2. Arming, and what happens when the combination is taken
+
+```
+hotkey_armed=Ctrl+Shift+Alt+V
+hotkey_arm_message=Ctrl+Shift+Alt+V is armed.
+conflict_holder_registered=True
+hotkey_conflict_taken=True
+hotkey_conflict_live=Ctrl+Shift+Alt+V
+hotkey_conflict_message=Ctrl+Alt+V is already taken by another program
+  (error 1409: another program already holds it). Using Ctrl+Shift+Alt+V instead.
+```
+
+The conflict is real, not simulated: a second hotkey window in the same process registered
+`Ctrl+Alt+V` through `RegisterHotKey` first, so the OS refused it to the app with error
+1409. The app then named the combination it could not have, said who had it, and kept a
+working binding, which is what section 9.2 promises. `Ctrl+Shift+Alt+V` was still armed
+afterwards.
+
+The rules behind that message are also covered by four unit tests that need no desktop:
+a free combination arms, a taken one is named and the fallback works, nothing armable
+means the message points at the tray icon, and a previous binding is not lost when a new
+one fails.
+
+Two bugs were found and fixed by this measurement, both in the hotkey layer:
+
+- `RegisterHotKey` was called from the UI thread while the window that receives
+  `WM_HOTKEY` lived on its own thread. `WM_HOTKEY` goes to the queue of the thread that
+  registered it, so on a real press nothing would have opened the palette. Registration
+  and removal now marshal to the window's thread. On the runner this showed up as
+  `RegisterHotKey` failing with error 1408 before the fix, and as a clean arm after it.
+- Every registrar used the same window class name, so a second one in the same process
+  received messages meant for the first and timed out. One class per registrar now.
+
+## 3. Focus after picking an item
+
+```
+focus_target_had_focus=True
+focus_palette_had_focus=True
+focus_returned=True
+```
+
+A window was shown, given focus, the palette opened over it, and then an item was picked.
+Focus was on the target before, on the palette while it was open, and back on the target
+after the pick. That is the behaviour the plan asks for: Enter copies and closes, and the
+window he came from keeps the caret.
+
+## What could not be measured here
+
+- Three different applications, including an elevated window (the plan's M4 test list).
+  The runner has one desktop and no elevated app to hand focus back to. The probe's
+  `paste` command covers the elevated case on his machine.
+- DPI at 100%, 150% and two monitors with different scaling. The runner is a single
+  virtual monitor at one scale.
+- Arabic input and RTL layout in the list. The search path handles it (see
+  `docs/m2` tests), but the rendering was not looked at on this runner.
+- The tray icon's own popup menu. `Shell_NotifyIcon` and the menu are wired and the icon
+  shows, but a hosted runner cannot click it.
+
+All four are on the checklist for his machine, and the first two are one command each in
+the probe.

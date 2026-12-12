@@ -63,6 +63,6 @@ The core library has no Windows dependency, so its tests run on Linux and Window
 | M1 | Core rules in C# with their tests | done |
 | M2 | Storage, search, images on disk, cleanup | done, numbers in [docs/perf.md](docs/perf.md) |
 | M3 | Paste-back and the console probe | done, numbers in [docs/m3-capture.md](docs/m3-capture.md) |
-| M4 | The WPF shell: palette, tray, hotkey, settings | next |
-| M5 | Safety hardening and the audit | |
+| M4 | The WPF shell: palette, tray, hotkey, settings | done, numbers in [docs/m4-shell.md](docs/m4-shell.md) |
+| M5 | Safety hardening and the audit | next |
 | M6 | Packaging and v1.0 | needs his approval before anything is published |
