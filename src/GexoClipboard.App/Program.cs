@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Linq;
 using System.Threading;
 using System.Windows.Threading;
+using GexoClipboard.Core;
 using GexoClipboard.Platform;
 using GexoClipboard.Store;
 

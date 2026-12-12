@@ -59,9 +59,9 @@ public sealed class PaletteWindow : Window
             Background = Brushes.Transparent,
             Foreground = Brushes.White,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VirtualizingPanel.IsVirtualizing = true,
-            VirtualizingPanel.VirtualizationMode = VirtualizationMode.Recycling,
         };
+        VirtualizingPanel.SetIsVirtualizing(_list, true);
+        VirtualizingPanel.SetVirtualizationMode(_list, VirtualizationMode.Recycling);
         _list.ItemTemplate = BuildItemTemplate();
         _list.SelectionChanged += (_, _) => _model.SelectedIndex = _list.SelectedIndex;
 
