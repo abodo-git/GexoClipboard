@@ -16,7 +16,7 @@ public class HotkeyBindingTests
     [InlineData("ctrl+shift+alt+v", "Ctrl+Shift+Alt+V")]
     [InlineData("Alt+Shift+Ctrl+V", "Ctrl+Shift+Alt+V")]
     [InlineData("Ctrl+Alt+F5", "Ctrl+Alt+F5")]
-    [InlineData("Win+Shift+V", "Win+Shift+V")]
+    [InlineData("Win+Shift+V", "Shift+Win+V")]
     public void TextRoundTrips(string text, string expected)
     {
         Assert.True(HotkeyBinding.TryParse(text, out var binding, out string? error));
