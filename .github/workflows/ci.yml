@@ -68,6 +68,22 @@ jobs:
           $p = Start-Process -FilePath $probe -ArgumentList @('soak','--minutes','3','--store',"$env:TEMP\gxcbsoak") -NoNewWindow -Wait -PassThru
           if ($p.ExitCode -eq 77) { Write-Host "soak: no interactive desktop on this runner, nothing soaked here" }
           elseif ($p.ExitCode -ne 0) { Write-Host "soak: failed, exit $($p.ExitCode)" }
+      - name: Palette screenshot
+        # Rendered off screen by the app itself, for the README. A documentation picture, not a
+        # release artifact.
+        continue-on-error: true
+        run: |
+          $app = ".\src\GexoClipboard.App\bin\Release\net8.0-windows\GexoClipboard.exe"
+          $store = "$env:TEMP\gexoclipboard-measure-200"
+          $shot = "$env:RUNNER_TEMP\palette.png"
+          $p = Start-Process -FilePath $app -ArgumentList @('--screenshot','--store',$store,'--out',$shot) -NoNewWindow -Wait -PassThru
+          if (Test-Path $shot) { Write-Host "screenshot_bytes=$((Get-Item $shot).Length)" } else { Write-Host "screenshot: not written, exit $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: palette-screenshot
+          path: ${{ runner.temp }}/palette.png
+          if-no-files-found: ignore
       - name: Publish the portable folder
         # Built, listed and sized here. Not uploaded as an artifact and not released: nothing is
         # packaged for him without his explicit approval.

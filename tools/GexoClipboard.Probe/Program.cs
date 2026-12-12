@@ -72,7 +72,7 @@ internal static class Program
             "flags" => Flags(store),
             "security" => Security(store),
             "diagnostics" => Diagnostics(store, rest),
-            "soak" => Soak(store, IntOption(rest, "--minutes", 5)),
+            "soak" => Soak(store, IntOption(rest, "--minutes", 5), OptionValue(rest, "--report")),
             "list" => List(store, count),
             "paste" => Paste(store, rest),
             "watch" => Watch(store, seconds),
@@ -484,7 +484,7 @@ internal static class Program
     /// Short by design, because a hosted runner will not hold a job for 72 hours; the long one
     /// runs on his machine.
     /// </summary>
-    private static int Soak(ItemStore store, int minutes)
+    private static int Soak(ItemStore store, int minutes, string? reportPath)
     {
         var process = Process.GetCurrentProcess();
         var reader = new ClipboardReader();
@@ -550,10 +550,61 @@ internal static class Program
             return after - before;
         }
 
-        int writeDelta = WritePhase(120);
-        int readDelta = ReadPhase(120);
-        int mixedCopies = Math.Max(20, minutes * 100);
-        int mixedDelta = MixedPhase(mixedCopies);
+        int writeDelta = 0;
+        int readDelta = 0;
+        int mixedDelta = 0;
+
+        if (minutes > 10)
+        {
+            // The long soak: one loop for hours, a line in the report every ten minutes, and the
+            // verdict from the plan - no growth beyond 20 handles after the first hour.
+            int? handlesAfterFirstHour = null;
+            int hourCopies = 0;
+            var longRun = Stopwatch.StartNew();
+            var nextReport = TimeSpan.Zero;
+            while (longRun.Elapsed < TimeSpan.FromMinutes(minutes))
+            {
+                if (hourCopies % 20 == 19)
+                {
+                    ClipboardWriter.SetImage(TinyPng((byte)(hourCopies % 256), 0x40, 0x90));
+                }
+                else
+                {
+                    ClipboardWriter.SetText("SOAKL-" + Guid.NewGuid().ToString("N")[..8] + " the quick brown fox");
+                }
+                Thread.Sleep(150);
+                reader.ReadInto(service);
+                hourCopies++;
+                Thread.Sleep(50);
+
+                if (handlesAfterFirstHour is null && longRun.Elapsed >= TimeSpan.FromHours(1))
+                {
+                    process.Refresh();
+                    handlesAfterFirstHour = process.HandleCount;
+                    Console.WriteLine($"handles_after_first_hour={handlesAfterFirstHour}");
+                    WriteReportLine(reportPath, longRun.Elapsed, hourCopies, process.HandleCount, process.WorkingSet64, store);
+                    nextReport = longRun.Elapsed + TimeSpan.FromMinutes(10);
+                }
+                else if (longRun.Elapsed >= nextReport)
+                {
+                    process.Refresh();
+                    WriteReportLine(reportPath, longRun.Elapsed, hourCopies, process.HandleCount, process.WorkingSet64, store);
+                    Console.WriteLine($"soak_tick copies={hourCopies} handles={process.HandleCount} rows={store.Count()}");
+                    nextReport = longRun.Elapsed + TimeSpan.FromMinutes(10);
+                }
+            }
+
+            process.Refresh();
+            mixedDelta = handlesAfterFirstHour is { } first ? process.HandleCount - first : process.HandleCount - handlesAtStart;
+            Console.WriteLine($"long_soak copies={hourCopies} handles_after_first_hour={(handlesAfterFirstHour?.ToString() ?? "not reached")} handles_at_end={process.HandleCount} growth_after_first_hour={mixedDelta}");
+        }
+        else
+        {
+            writeDelta = WritePhase(120);
+            readDelta = ReadPhase(120);
+            int mixedCopies = Math.Max(20, minutes * 100);
+            mixedDelta = MixedPhase(mixedCopies);
+        }
 
         process.Refresh();
         int handlesAtEnd = process.HandleCount;
@@ -569,9 +620,27 @@ internal static class Program
 
         bool ok = integrity.Equals("ok", StringComparison.OrdinalIgnoreCase)
                   && orphans == 0
-                  && writeDelta <= 12 && readDelta <= 12 && mixedDelta <= 12;
+                  && (minutes > 10
+                      ? mixedDelta <= 20
+                      : writeDelta <= 12 && readDelta <= 12 && mixedDelta <= 12);
         Console.WriteLine(ok ? "soak: PASS" : "soak: FAIL");
         return ok ? 0 : 1;
+    }
+
+    /// <summary>One line every ten minutes, so a crash at hour 60 still leaves 59 hours of evidence.</summary>
+    private static void WriteReportLine(string? path, TimeSpan elapsed, int copies, int handles, long memory, ItemStore store)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        string line = FormattableString.Invariant(
+            $"{DateTimeOffset.Now:O} elapsed_minutes={elapsed.TotalMinutes:F0} copies={copies} handles={handles} working_set_mb={memory / 1048576.0:F1} rows={store.Count()} integrity={store.IntegrityCheck()} orphans={store.CountOrphanFiles()}");
+        try
+        {
+            File.AppendAllText(path, line + Environment.NewLine);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"report_line_failed={error.Message}");
+        }
     }
 
     private static string? OptionValue(List<string> args, string name)

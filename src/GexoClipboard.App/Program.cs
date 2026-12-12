@@ -30,10 +30,20 @@ internal static class Program
                 ["app_version"] = typeof(Program).Assembly.GetName().Version?.ToString() ?? "unknown",
                 ["os"] = Environment.OSVersion.VersionString,
                 ["runtime"] = Environment.Version.ToString(),
+                ["process_handles"] = System.Diagnostics.Process.GetCurrentProcess().HandleCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["working_set_mb"] = (System.Diagnostics.Process.GetCurrentProcess().WorkingSet64 / 1048576.0).ToString("F1", System.Globalization.CultureInfo.InvariantCulture),
             };
             DiagnosticsReport.Write(store, outPath, extra);
             Console.WriteLine($"diagnostics_written={outPath}");
             return 0;
+        }
+
+        if (args.Contains("--screenshot"))
+        {
+            ConsoleAttach.Attach();
+            string shotStore = ArgumentValue(args, "--store") ?? StorePaths.Default.Root;
+            string shotPath = ArgumentValue(args, "--out") ?? Path.Combine(Path.GetTempPath(), "gexoclipboard-palette.png");
+            return ScreenshotRunner.Run(new StorePaths(shotStore), shotPath);
         }
 
         if (args.Contains("--measure"))
