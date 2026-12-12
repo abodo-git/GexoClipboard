@@ -47,13 +47,17 @@ jobs:
         continue-on-error: true
         run: |
           $app = ".\src\GexoClipboard.App\bin\Release\net8.0-windows\GexoClipboard.exe"
-          & $app --measure --store "$env:TEMP\gexoclipboard-measure-200" --seed 200
-          if ($LASTEXITCODE -eq 77) { Write-Host "shell: no interactive desktop on this runner, nothing measured here" }
+          # A windowed program is not waited for by "&", so the first version of this step
+          # let the app run on after the step ended and got killed mid-measurement.
+          $p = Start-Process -FilePath $app -ArgumentList @('--measure','--store',"$env:TEMP\gexoclipboard-measure-200",'--seed','200') -NoNewWindow -Wait -PassThru
+          if ($p.ExitCode -eq 77) { Write-Host "shell: no interactive desktop on this runner, nothing measured here" }
+          elseif ($p.ExitCode -ne 0) { Write-Host "shell: measurement exited $($p.ExitCode)" }
       - name: Shell measurements at 50,000 rows
         # The size a store reaches after months of use. If the shell stalls here it is a
         # defect, so it is measured on its own with its own store.
         continue-on-error: true
         run: |
           $app = ".\src\GexoClipboard.App\bin\Release\net8.0-windows\GexoClipboard.exe"
-          & $app --measure --store "$env:TEMP\gexoclipboard-measure-50k" --seed 50000
-          if ($LASTEXITCODE -eq 77) { Write-Host "shell: no interactive desktop on this runner, nothing measured here" }
+          $p = Start-Process -FilePath $app -ArgumentList @('--measure','--store',"$env:TEMP\gexoclipboard-measure-50k",'--seed','50000') -NoNewWindow -Wait -PassThru
+          if ($p.ExitCode -eq 77) { Write-Host "shell: no interactive desktop on this runner, nothing measured here" }
+          elseif ($p.ExitCode -ne 0) { Write-Host "shell: measurement exited $($p.ExitCode)" }

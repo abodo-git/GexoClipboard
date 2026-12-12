@@ -67,14 +67,24 @@ internal static class MeasureRunner
         string root = ArgumentValue(args, "--store") ?? Path.Combine(Path.GetTempPath(), "gexoclipboard-measure");
         var paths = new StorePaths(root);
         int seedRows = int.TryParse(ArgumentValue(args, "--seed"), out int seedCount) ? seedCount : 200;
+        int seedWritten;
         try
         {
-            Seed(paths, seedRows);
+            seedWritten = Seed(paths, seedRows);
         }
         catch (Exception error)
         {
             Console.WriteLine($"seed_exception={error.GetType().Name}: {error.Message}");
             Console.WriteLine(error.StackTrace);
+            return 1;
+        }
+
+        // A number measured against a store that did not take the rows it was told to take
+        // is not a number. Say how many landed, and refuse to measure if it is short.
+        Console.WriteLine($"seed_rows_requested={seedRows} seed_rows_written={seedWritten}");
+        if (seedWritten != seedRows)
+        {
+            Console.WriteLine("seed_rows_mismatch: the store did not take every row, so nothing here is measured");
             return 1;
         }
 
@@ -211,10 +221,11 @@ internal static class MeasureRunner
         return dispatcher.Invoke(condition);
     }
 
-    private static void Seed(StorePaths paths, int count)
+    private static int Seed(StorePaths paths, int count)
     {
         using var store = new ItemStore(paths);
         store.Initialize();
+        long before = store.Count();
         var service = new CaptureService(store, Array.Empty<string>());
         for (int i = 0; i < count; i++)
         {
@@ -228,6 +239,8 @@ internal static class MeasureRunner
             GexoClipboard.Core.ItemCaps.Apply(item);
             service.Accept(new ClipboardFacts { SourceExe = "seed.exe" }, () => item);
         }
+
+        return (int)(store.Count() - before);
     }
 
     private static double Median(List<double> values)
