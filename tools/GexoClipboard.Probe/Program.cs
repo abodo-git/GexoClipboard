@@ -3,6 +3,7 @@
 //   gxcbprobe selftest                     write, capture, read back, report
 //   gxcbprobe latency [--count N]          the two numbers: copy to row, and an excluded copy
 //   gxcbprobe flags                        each exclusion flag on a real clipboard, then check nothing was stored
+//   gxcbprobe security                     the M5 audit: flags, ignore list, pause, clear history, delete one image
 //   gxcbprobe list [--count N]             what the store holds, newest first
 //   gxcbprobe paste <id>                   put a stored item back on the clipboard
 //   gxcbprobe watch [--seconds N]          print each copy as it happens
@@ -67,6 +68,7 @@ internal static class Program
             "selftest" => Selftest(store),
             "latency" => await Latency(store, count),
             "flags" => Flags(store),
+            "security" => Security(store),
             "list" => List(store, count),
             "paste" => Paste(store, rest),
             "watch" => Watch(store, seconds),
@@ -240,6 +242,256 @@ internal static class Program
             if (!skipped || !nothingStored) failures++;
         }
         return failures == 0 ? 0 : 1;
+    }
+
+
+    /// <summary>
+    /// The M5 audit. Every case runs against the real store and the real images folder, and
+    /// the last one searches everything the product wrote for the secret it was given. One
+    /// line per case, exit 1 if any of them failed.
+    /// </summary>
+    private static int Security(ItemStore store)
+    {
+        int failures = 0;
+        void Check(string name, bool ok, string detail)
+        {
+            Console.WriteLine($"{name}: {(ok ? "PASS" : "FAIL")} {detail}");
+            if (!ok) failures++;
+        }
+
+        string imagesRoot = store.Paths.ImagesPath;
+        int ImageFileCount() => Directory.Exists(imagesRoot)
+            ? Directory.GetFiles(imagesRoot, "*", SearchOption.AllDirectories).Length
+            : 0;
+
+        const string Secret = "SECRET-MARK-7F3A";
+        var reader = new ClipboardReader();
+        var service = new CaptureService(store, Array.Empty<string>());
+        string ownExe = Path.GetFileName(Environment.ProcessPath) ?? "gxcbprobe.exe";
+
+        // 1. Every exclusion format on real text, through the production reader.
+        var flagCases = new (string Name, Func<ClipboardWriteResult> Write)[]
+        {
+            ("text_exclude_from_monitor", () => ClipboardWriter.SetTextWithExclusionFlags(Secret + "-a", canIncludeInHistoryZero: false, canUploadToCloudZero: false)),
+            ("text_can_include_zero", () => ClipboardWriter.SetTextWithExclusionFlags(Secret + "-b", excludeFromMonitor: false, canUploadToCloudZero: false)),
+            ("text_can_upload_zero", () => ClipboardWriter.SetTextWithExclusionFlags(Secret + "-c", excludeFromMonitor: false, canIncludeInHistoryZero: false)),
+            ("text_viewer_ignore", () => ClipboardWriter.SetTextWithExclusionFlags(Secret + "-d", excludeFromMonitor: false, canIncludeInHistoryZero: false, canUploadToCloudZero: false, viewerIgnore: true)),
+            ("text_all_four", () => ClipboardWriter.SetTextWithExclusionFlags(Secret + "-e", viewerIgnore: true)),
+        };
+        foreach (var (name, write) in flagCases)
+        {
+            long rowsBefore = store.Count();
+            int filesBefore = ImageFileCount();
+            var wrote = write();
+            if (!wrote.Ok)
+            {
+                Check(name, false, $"the clipboard refused the write ({wrote.Error})");
+                continue;
+            }
+            Thread.Sleep(150);
+            var read = reader.ReadInto(service);
+            bool skipped = read.Outcome is null || read.Outcome.Skipped;
+            bool rowsSame = store.Count() == rowsBefore;
+            bool filesSame = ImageFileCount() == filesBefore;
+            Check(name, skipped && rowsSame && filesSame,
+                $"skipped={skipped} rows_unchanged={rowsSame} no_new_image_files={filesSame} decision={read.Outcome?.Decision.ToString() ?? "none"}");
+        }
+
+        // 2. The same on a picture: an excluded screenshot leaves no row, no file, no temp file.
+        long imageRowsBefore = store.Count();
+        int imageFilesBefore = ImageFileCount();
+        var imageWrite = ClipboardWriter.SetImageWithExclusionFlags(TinyPng(0x20, 0x80, 0xE0));
+        if (!imageWrite.Ok)
+        {
+            Check("image_all_four", false, $"the clipboard refused the write ({imageWrite.Error})");
+        }
+        else
+        {
+            Thread.Sleep(150);
+            var read = reader.ReadInto(service);
+            bool skipped = read.Outcome is null || read.Outcome.Skipped;
+            bool rowsSame = store.Count() == imageRowsBefore;
+            bool filesSame = ImageFileCount() == imageFilesBefore;
+            Check("image_all_four", skipped && rowsSame && filesSame,
+                $"skipped={skipped} rows_unchanged={rowsSame} no_new_image_files={filesSame} decision={read.Outcome?.Decision.ToString() ?? "none"}");
+        }
+
+        // 3. The ignore list, end to end, for every kind of payload. The probe ignores itself,
+        //    which is what an ignored program's copy looks like to the capture path.
+        var ignoring = new CaptureService(store, new[] { ownExe });
+        var ignoreCases = new (string Name, Func<ClipboardWriteResult> Write)[]
+        {
+            ("ignore_text", () => ClipboardWriter.SetText(Secret + "-ignored-text")),
+            ("ignore_files", () => ClipboardWriter.SetFiles(new[] { Path.Combine(Path.GetTempPath(), Secret + "-ignored.txt") })),
+            ("ignore_html", () => ClipboardWriter.SetHtml("<b>" + Secret + "-ignored-html</b>", null)),
+            ("ignore_image", () => ClipboardWriter.SetImage(TinyPng(0xE0, 0x30, 0x30))),
+        };
+        foreach (var (name, write) in ignoreCases)
+        {
+            long rowsBefore = store.Count();
+            int filesBefore = ImageFileCount();
+            var wrote = write();
+            if (!wrote.Ok)
+            {
+                Check(name, false, $"the clipboard refused the write ({wrote.Error})");
+                continue;
+            }
+            Thread.Sleep(150);
+            var read = reader.ReadInto(ignoring);
+            bool skipped = read.Outcome is null || read.Outcome.Skipped;
+            bool rowsSame = store.Count() == rowsBefore;
+            bool filesSame = ImageFileCount() == filesBefore;
+            Check(name, skipped && rowsSame && filesSame,
+                $"skipped={skipped} rows_unchanged={rowsSame} no_new_image_files={filesSame} decision={read.Outcome?.Decision.ToString() ?? "none"}");
+        }
+
+        // 4. Pause: nothing is taken while it is off, and capture comes back when it is on.
+        using (var capture = new ClipboardCapture(store, new CaptureService(store, Array.Empty<string>())))
+        {
+            if (!capture.Start(out string? startError))
+            {
+                Check("pause", false, $"the listener could not start ({startError})");
+            }
+            else
+            {
+                ClipboardWriter.SetText(Secret + "-while-running");
+                bool tookRunning = WaitForRow(store, Secret + "-while-running", 4000);
+                capture.Stop();
+                Thread.Sleep(250);
+                long rowsWhenStopped = store.Count();
+                ClipboardWriter.SetText(Secret + "-while-paused");
+                Thread.Sleep(900);
+                bool tookPaused = store.Count() > rowsWhenStopped;
+                bool resumed = capture.Start(out _);
+                ClipboardWriter.SetText(Secret + "-after-resume");
+                bool tookResumed = resumed && WaitForRow(store, Secret + "-after-resume", 4000);
+                Check("pause", tookRunning && !tookPaused && tookResumed,
+                    $"captured_while_running={tookRunning} captured_while_paused={tookPaused} captured_after_resume={tookResumed}");
+            }
+        }
+
+        // 5. Clear history: the rows, the files, the space, and the secret in the database.
+        service.Accept(new ClipboardFacts { SourceExe = ownExe }, () => new CapturedItem
+        {
+            Kind = ItemKind.Text,
+            Body = Secret + "-clear-text",
+            Preview = Secret + "-clear-text",
+            SourceExe = ownExe,
+        });
+        var picture = ImageItem(0x10, 0xC0, 0x10);
+        service.Accept(new ClipboardFacts { SourceExe = ownExe }, () => picture);
+        long rowsBeforeClear = store.Count();
+        long dbBefore = store.Paths.DatabaseBytes;
+        int filesBeforeClear = ImageFileCount();
+        int cleared = store.ClearAll();
+        store.SweepOrphans();
+        store.Vacuum();
+        long dbAfter = store.Paths.DatabaseBytes;
+        bool secretInDatabase = FileHasText(store.Paths.DatabasePath, Secret);
+        int tempLeft = Directory.Exists(imagesRoot)
+            ? Directory.GetFiles(imagesRoot, "*.tmp*", SearchOption.AllDirectories).Length
+            : 0;
+        Check("clear_history",
+            rowsBeforeClear >= 2 && store.Count() == 0 && ImageFileCount() == 0 && dbAfter < dbBefore && !secretInDatabase && tempLeft == 0,
+            $"rows_before={rowsBeforeClear} cleared={cleared} rows_after={store.Count()} image_files_before={filesBeforeClear} image_files_after={ImageFileCount()} db_before={dbBefore} db_after={dbAfter} secret_in_database={secretInDatabase} temp_files_left={tempLeft}");
+
+        // 6. Deleting one picture takes its file and leaves the other one alone.
+        var first = InsertPicture(store, service, ownExe, 0x30, 0x30, 0xF0);
+        var second = InsertPicture(store, service, ownExe, 0xF0, 0x30, 0x30);
+        if (first is null || second is null)
+        {
+            Check("delete_one_image", false, "the two test pictures could not be stored");
+        }
+        else
+        {
+            string firstFile = store.Images.FullPath(first.ImagePath!);
+            string secondFile = store.Images.FullPath(second.ImagePath!);
+            bool bothThere = File.Exists(firstFile) && File.Exists(secondFile);
+            bool deleted = store.Delete(first.Id);
+            Check("delete_one_image",
+                bothThere && deleted && !File.Exists(firstFile) && File.Exists(secondFile) && store.Get(first.Id) is null,
+                $"both_files_before={bothThere} row_deleted={deleted} deleted_file_gone={!File.Exists(firstFile)} other_file_kept={File.Exists(secondFile)}");
+        }
+
+        // 7. Nothing the product wrote holds the secret: not the database, not a picture, not a log.
+        var holders = new List<string>();
+        foreach (string file in Directory.GetFiles(store.Paths.Root, "*", SearchOption.AllDirectories))
+        {
+            if (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) continue;
+            if (FileHasText(file, Secret)) holders.Add(Path.GetFileName(file));
+        }
+        Check("no_secret_on_disk", holders.Count == 0,
+            holders.Count == 0 ? "no file under the store root holds the secret text" : "files holding it: " + string.Join(", ", holders));
+
+        Console.WriteLine($"failures={failures}");
+        return failures == 0 ? 0 : 1;
+    }
+
+    private static bool WaitForRow(ItemStore store, string marker, int timeoutMs)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        while (stopwatch.ElapsedMilliseconds < timeoutMs)
+        {
+            foreach (var row in store.Recent(20))
+            {
+                if (row.Preview.Contains(marker, StringComparison.Ordinal)) return true;
+            }
+            Thread.Sleep(50);
+        }
+        return false;
+    }
+
+    private static bool FileHasText(string path, string text)
+    {
+        if (!File.Exists(path)) return false;
+        byte[] bytes = File.ReadAllBytes(path);
+        byte[] needle = System.Text.Encoding.UTF8.GetBytes(text);
+        return bytes.AsSpan().IndexOf(needle) >= 0 ||
+               bytes.AsSpan().IndexOf(System.Text.Encoding.Unicode.GetBytes(text)) >= 0;
+    }
+
+    /// <summary>A 1x1 picture in the colour asked for, as the bytes a clipboard would carry.</summary>
+    private static byte[] TinyPng(byte r, byte g, byte b)
+    {
+        var dib = new byte[40 + 4];
+        BitConverter.GetBytes(40).CopyTo(dib, 0);
+        BitConverter.GetBytes(1).CopyTo(dib, 4);
+        BitConverter.GetBytes(1).CopyTo(dib, 8);
+        BitConverter.GetBytes((short)1).CopyTo(dib, 12);
+        BitConverter.GetBytes((short)32).CopyTo(dib, 14);
+        BitConverter.GetBytes(4).CopyTo(dib, 20);
+        dib[40] = b;
+        dib[41] = g;
+        dib[42] = r;
+        dib[43] = 0xFF;
+        var encoded = DibImage.TryEncode(dib);
+        if (encoded is null) throw new InvalidOperationException("the test picture could not be encoded");
+        return encoded.Png;
+    }
+
+    private static ItemRecord? InsertPicture(ItemStore store, CaptureService service, string exe, byte r, byte g, byte b)
+    {
+        var item = ImageItem(r, g, b);
+        item.SourceExe = exe;
+        var outcome = service.Accept(new ClipboardFacts { SourceExe = exe }, () => item);
+        if (outcome.Id is null) return null;
+        return store.Get(outcome.Id.Value);
+    }
+
+    private static CapturedItem ImageItem(byte r, byte g, byte b)
+    {
+        byte[] png = TinyPng(r, g, b);
+        var encoded = DibImage.FromPng(png);
+        return new CapturedItem
+        {
+            Kind = ItemKind.Image,
+            Body = string.Empty,
+            Preview = "picture",
+            ImagePng = png,
+            Thumb = encoded?.Thumbnail,
+            ImageWidth = encoded?.Width ?? 1,
+            ImageHeight = encoded?.Height ?? 1,
+        };
     }
 
     private static int List(ItemStore store, int count)

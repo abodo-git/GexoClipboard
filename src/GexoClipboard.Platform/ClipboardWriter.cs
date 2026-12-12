@@ -126,6 +126,33 @@ public static class ClipboardWriter
         });
     }
 
+    /// <summary>
+    /// Test fixture, not product code: puts a picture on the clipboard the way a program
+    /// that means to be private would, with the exclusion flags set before the picture.
+    /// </summary>
+    public static ClipboardWriteResult SetImageWithExclusionFlags(
+        byte[] png,
+        bool excludeFromMonitor = true,
+        bool canIncludeInHistoryZero = true,
+        bool canUploadToCloudZero = true,
+        bool viewerIgnore = true)
+    {
+        var decoded = DibImage.FromPng(png);
+        if (decoded is null) return new ClipboardWriteResult(false, 0, "the test picture could not be decoded");
+        byte[] dib = DibImage.ToDib(decoded);
+        byte[] zero = BitConverter.GetBytes(0u);
+        return Write(scope =>
+        {
+            if (excludeFromMonitor && !PutBytes(ClipboardFormats.ExcludeFromMonitor, zero)) return false;
+            if (canIncludeInHistoryZero && !PutBytes(ClipboardFormats.CanIncludeInHistory, zero)) return false;
+            if (canUploadToCloudZero && !PutBytes(ClipboardFormats.CanUploadToCloud, zero)) return false;
+            if (viewerIgnore && !PutBytes(ClipboardFormats.ViewerIgnore, zero)) return false;
+            bool pngOk = PutBytes(ClipboardFormats.Png, png);
+            bool dibOk = PutBytes(NativeMethods.CF_DIB, dib);
+            return pngOk || dibOk;
+        });
+    }
+
     public static uint CurrentSequenceNumber() => NativeMethods.GetClipboardSequenceNumber();
 
     private static ClipboardWriteResult Write(Func<ClipboardScope, bool> fill)
