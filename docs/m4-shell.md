@@ -54,12 +54,27 @@ forces a layout pass, so the first press reuses a window that already exists. On
 **147.9 ms**, against **1364.3 ms** for the first press in the un-warmed run minutes earlier in
 the same job. The presses after that were 62.5, 67.1, 108.8 and 92.3 ms, median 92.3 ms.
 
-That comparison has a confound worth naming: the un-warmed run was the first launch on that
-machine after the build, so its page cache was colder than the warm run's. CI now also runs an
-un-warmed measurement immediately after the warm one, on the same machine and the same warm
-cache, so the next run says whether the warm-up removed the cost or the page cache did. Until
-that control lands, the honest reading is: warming costs about 135 ms at startup and the first
-press in a warmed process was 148 ms, but a fair cold-versus-warm number is still owed.
+That comparison had a confound: the un-warmed run was the first launch after the build, so its
+page cache was colder. The control run settled it. Four processes in one job, same machine,
+minutes apart (run [48922004849](https://github.com/abodo-git/GexoClipboard/actions/runs/48922004849),
+commit `4651f92`):
+
+| Run | Startup warm-up | First press | Median of five |
+| --- | --- | --- | --- |
+| 200 rows, un-warmed, first launch on the machine | none | 1125.9 ms | 88.5 ms |
+| 200 rows, warmed | 164.0 ms | 167.6 ms | 86.3 ms |
+| 200 rows, un-warmed, straight after the warm run | none | 313.3 ms | 87.1 ms |
+| 50,000 rows, un-warmed | none | 323.5 ms | 77.8 ms |
+
+So the page cache explains most of the drop from 1125.9 to 313.3 ms, and the warm-up explains
+the rest: with the cache already warm, an un-warmed first press cost 313.3 ms and a warmed one
+cost 167.6 ms, for 164.0 ms paid at startup. On a cold machine the trade is much better than
+one for one: about 1.1 s off the first press for 164 ms at login.
+
+What that means: pre-creating the palette at startup is worth doing, and it is a real trade
+rather than free, so it is his call whether the app pays 164 ms at login to save up to a second
+on the first press of the day. Nothing in the shipped app warms the palette yet; the mode
+exists and is measured.
 
 What this does not prove: a machine with a discrete GPU, or the first press after a real cold
 boot (this runner had already built the code, so its caches were partly warm). The 50,000-row

@@ -20,10 +20,10 @@ internal static class Program
         if (args.Contains("--diagnostics"))
         {
             ConsoleAttach.Attach();
-            string storeRoot = ArgumentValue(args, "--store") ?? StorePaths.Default.Root;
+            string diagnosticsStore = ArgumentValue(args, "--store") ?? StorePaths.Default.Root;
             string outPath = ArgumentValue(args, "--out")
                 ?? Path.Combine(Path.GetTempPath(), "gexoclipboard-diagnostics.txt");
-            using var store = new ItemStore(new StorePaths(storeRoot));
+            using var store = new ItemStore(new StorePaths(diagnosticsStore));
             store.Initialize();
             var extra = new Dictionary<string, string>
             {
