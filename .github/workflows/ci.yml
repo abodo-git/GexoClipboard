@@ -79,6 +79,15 @@ jobs:
           $p = Start-Process -FilePath $probe -ArgumentList @('soak','--minutes','3','--store',"$env:TEMP\gxcbsoak") -NoNewWindow -Wait -PassThru
           if ($p.ExitCode -eq 77) { Write-Host "soak: no interactive desktop on this runner, nothing soaked here" }
           elseif ($p.ExitCode -ne 0) { Write-Host "soak: failed, exit $($p.ExitCode)" }
+      - name: Start with Windows
+        # The shortcut the settings window offers, exercised: on, status, off.
+        continue-on-error: true
+        run: |
+          $app = ".\src\GexoClipboard.App\bin\Release\net8.0-windows\GexoClipboard.exe"
+          foreach ($mode in @('on','status','off','status')) {
+            $p = Start-Process -FilePath $app -ArgumentList @('--autostart',$mode) -NoNewWindow -Wait -PassThru
+            Write-Host "autostart $mode exit=$($p.ExitCode)"
+          }
       - name: Palette screenshot
         # Rendered off screen by the app itself, for the README. A documentation picture, not a
         # release artifact.

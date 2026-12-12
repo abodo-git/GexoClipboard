@@ -21,6 +21,7 @@ public sealed class SettingsWindow : Window
     private readonly TextBlock _hotkeyResult;
     private readonly TextBox _ignoreList;
     private readonly CheckBox _warm;
+    private readonly CheckBox _autostart;
     private readonly TextBlock _sizes;
 
     public SettingsWindow(AppHost host)
@@ -75,6 +76,15 @@ public sealed class SettingsWindow : Window
             Foreground = Brushes.White,
         };
         panel.Children.Add(_warm);
+
+        _autostart = new CheckBox
+        {
+            Content = "Start with Windows (a shortcut in your Startup folder)",
+            IsChecked = Autostart.IsEnabled(),
+            Margin = new Thickness(0, 0, 0, 12),
+            Foreground = Brushes.White,
+        };
+        panel.Children.Add(_autostart);
 
         panel.Children.Add(Label("Store"));
         _sizes = new TextBlock
@@ -137,6 +147,8 @@ public sealed class SettingsWindow : Window
         }
 
         _host.Settings.WarmPaletteOnStart = _warm.IsChecked == true;
+        if (_autostart.IsChecked == true) Autostart.Enable(out _);
+        else Autostart.Disable(out _);
         _host.Settings.IgnoreList = _ignoreList.Text
             .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToList();

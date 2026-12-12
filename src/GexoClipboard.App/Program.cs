@@ -38,6 +38,29 @@ internal static class Program
             return 0;
         }
 
+        if (args.Contains("--autostart"))
+        {
+            ConsoleAttach.Attach();
+            string mode = ArgumentValue(args, "--autostart") ?? "status";
+            bool ok;
+            string message;
+            switch (mode)
+            {
+                case "on":
+                    ok = Autostart.Enable(out message);
+                    break;
+                case "off":
+                    ok = Autostart.Disable(out message);
+                    break;
+                default:
+                    ok = true;
+                    message = Autostart.IsEnabled() ? "autostart is on" : "autostart is off";
+                    break;
+            }
+            Console.WriteLine($"autostart_{mode}={ok} {message}");
+            return ok ? 0 : 1;
+        }
+
         if (args.Contains("--screenshot"))
         {
             ConsoleAttach.Attach();

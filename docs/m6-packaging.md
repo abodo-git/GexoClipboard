@@ -20,8 +20,10 @@ under `%LOCALAPPDATA%\GexoClipboard` by default: `history.db`, `history.db-wal`,
 
 Start with Windows is a shortcut in
 `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup` pointing at the exe. It is the one
-thing the app cannot set for itself without writing outside its own folder, so the settings
-window offers to create it and the uninstall says where it is.
+thing the app cannot do inside its own folder, so the settings window has a checkbox for it, and
+turning the checkbox off deletes the same file it created. The same thing from a command line,
+for a script or a check: `GexoClipboard.exe --autostart on|off|status`, which prints what it did
+and the path. CI runs on, status, off, status, so the shortcut is exercised on every build.
 
 ## The uninstall
 
