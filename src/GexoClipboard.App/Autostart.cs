@@ -14,7 +14,30 @@ public static class Autostart
         Environment.GetFolderPath(Environment.SpecialFolder.Startup),
         "GexoClipboard.lnk");
 
-    public static bool IsEnabled() => File.Exists(ShortcutPath);
+    public static bool IsEnabled() => File.Exists(ShortcutPath) && PointsAtUs(out _);
+
+    /// <summary>What the startup shortcut actually points at, empty when it cannot be read.</summary>
+    public static bool PointsAtUs(out string target)
+    {
+        target = string.Empty;
+        if (!File.Exists(ShortcutPath)) return false;
+        try
+        {
+            Type? shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType is null) return false;
+            dynamic shell = Activator.CreateInstance(shellType)!;
+            dynamic shortcut = shell.CreateShortcut(ShortcutPath);
+            string? path = shortcut.TargetPath as string;
+            if (string.IsNullOrEmpty(path)) return false;
+            target = path;
+            string exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "GexoClipboard.exe");
+            return string.Equals(Path.GetFullPath(path), Path.GetFullPath(exe), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
 
     public static bool Enable(out string message)
     {
@@ -59,6 +82,15 @@ public static class Autostart
                 message = "there was no shortcut to remove";
                 return true;
             }
+
+            // Only remove a shortcut that points at this program. One he made himself, or one
+            // left by an older install pointing somewhere else, is not ours to delete.
+            if (!PointsAtUs(out string target))
+            {
+                message = $"the startup shortcut points at {target}, not at this program, so it was left alone";
+                return false;
+            }
+
             File.Delete(ShortcutPath);
             message = $"shortcut removed from {ShortcutPath}";
             return true;

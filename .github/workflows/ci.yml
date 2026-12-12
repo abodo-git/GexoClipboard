@@ -79,6 +79,14 @@ jobs:
           $p = Start-Process -FilePath $probe -ArgumentList @('soak','--minutes','3','--store',"$env:TEMP\gxcbsoak") -NoNewWindow -Wait -PassThru
           if ($p.ExitCode -eq 77) { Write-Host "soak: no interactive desktop on this runner, nothing soaked here" }
           elseif ($p.ExitCode -ne 0) { Write-Host "soak: failed, exit $($p.ExitCode)" }
+      - name: Device checks, listed
+        # They need a person at the screen, so CI only proves the command exists and lists every
+        # check, which is what he will run on his machine.
+        continue-on-error: true
+        run: |
+          $probe = ".\tools\GexoClipboard.Probe\bin\Release\net8.0-windows\gxcbprobe.exe"
+          $p = Start-Process -FilePath $probe -ArgumentList @('device','--store',"$env:TEMP\gxcbdevice") -NoNewWindow -Wait -PassThru
+          Write-Host "device exit=$($p.ExitCode)"
       - name: Start with Windows
         # The shortcut the settings window offers, exercised: on, status, off.
         continue-on-error: true

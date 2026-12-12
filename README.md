@@ -84,6 +84,7 @@ covers and what it does not, and where pause and clear history are.
 | The safety audit | [docs/security-tests.md](docs/security-tests.md) |
 | Packaging, uninstall, diagnostics | [docs/m6-packaging.md](docs/m6-packaging.md) |
 | The 72-hour soak, two commands | [docs/soak-72h.md](docs/soak-72h.md) |
+| The device pass, one command | [docs/device-pass.md](docs/device-pass.md) |
 
 ## Milestones
 

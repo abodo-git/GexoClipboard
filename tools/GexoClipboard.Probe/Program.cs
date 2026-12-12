@@ -6,6 +6,7 @@
 //   gxcbprobe security                     the M5 audit: flags, ignore list, pause, clear history, delete one image
 //   gxcbprobe diagnostics [--out FILE]     counters only, nothing he copied
 //   gxcbprobe soak [--minutes N]           copies for a while, then handles, memory, integrity, orphans
+//   gxcbprobe device [--out FILE]          the device checks, one at a time, recorded
 //   gxcbprobe list [--count N]             what the store holds, newest first
 //   gxcbprobe paste <id>                   put a stored item back on the clipboard
 //   gxcbprobe watch [--seconds N]          print each copy as it happens
@@ -73,6 +74,7 @@ internal static class Program
             "security" => Security(store),
             "diagnostics" => Diagnostics(store, rest),
             "soak" => Soak(store, IntOption(rest, "--minutes", 5), OptionValue(rest, "--report")),
+            "device" => DeviceChecks.Run(store, OptionValue(rest, "--out"), !Console.IsInputRedirected),
             "list" => List(store, count),
             "paste" => Paste(store, rest),
             "watch" => Watch(store, seconds),
