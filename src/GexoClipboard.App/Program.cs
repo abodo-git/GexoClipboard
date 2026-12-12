@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
 using System.Windows;
 using System.Linq;
@@ -15,6 +16,26 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        // Counters only, for someone helping: no content, no file names.
+        if (args.Contains("--diagnostics"))
+        {
+            ConsoleAttach.Attach();
+            string storeRoot = ArgumentValue(args, "--store") ?? StorePaths.Default.Root;
+            string outPath = ArgumentValue(args, "--out")
+                ?? Path.Combine(Path.GetTempPath(), "gexoclipboard-diagnostics.txt");
+            using var store = new ItemStore(new StorePaths(storeRoot));
+            store.Initialize();
+            var extra = new Dictionary<string, string>
+            {
+                ["app_version"] = typeof(Program).Assembly.GetName().Version?.ToString() ?? "unknown",
+                ["os"] = Environment.OSVersion.VersionString,
+                ["runtime"] = Environment.Version.ToString(),
+            };
+            DiagnosticsReport.Write(store, outPath, extra);
+            Console.WriteLine($"diagnostics_written={outPath}");
+            return 0;
+        }
+
         if (args.Contains("--measure"))
         {
             ConsoleAttach.Attach();

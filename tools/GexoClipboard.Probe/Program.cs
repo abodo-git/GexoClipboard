@@ -4,6 +4,8 @@
 //   gxcbprobe latency [--count N]          the two numbers: copy to row, and an excluded copy
 //   gxcbprobe flags                        each exclusion flag on a real clipboard, then check nothing was stored
 //   gxcbprobe security                     the M5 audit: flags, ignore list, pause, clear history, delete one image
+//   gxcbprobe diagnostics [--out FILE]     counters only, nothing he copied
+//   gxcbprobe soak [--minutes N]           copies for a while, then handles, memory, integrity, orphans
 //   gxcbprobe list [--count N]             what the store holds, newest first
 //   gxcbprobe paste <id>                   put a stored item back on the clipboard
 //   gxcbprobe watch [--seconds N]          print each copy as it happens
@@ -69,6 +71,8 @@ internal static class Program
             "latency" => await Latency(store, count),
             "flags" => Flags(store),
             "security" => Security(store),
+            "diagnostics" => Diagnostics(store, rest),
+            "soak" => Soak(store, IntOption(rest, "--minutes", 5)),
             "list" => List(store, count),
             "paste" => Paste(store, rest),
             "watch" => Watch(store, seconds),
@@ -438,6 +442,12 @@ internal static class Program
             if (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) continue;
             if (FileHasText(file, Secret)) holders.Add(Path.GetFileName(file));
         }
+        string reportPath = Path.Combine(store.Paths.Root, "diagnostics.txt");
+        DiagnosticsReport.Write(store, reportPath);
+        bool secretInReport = FileHasText(reportPath, Secret);
+        Check("diagnostics_has_no_content", !secretInReport,
+            $"diagnostics_written={File.Exists(reportPath)} secret_in_report={secretInReport}");
+
         Check("no_secret_on_disk", holders.Count == 0,
             holders.Count == 0 ? "no file under the store root holds the secret text" : "files holding it: " + string.Join(", ", holders));
         }
@@ -448,6 +458,88 @@ internal static class Program
 
         Console.WriteLine($"failures={failures}");
         return failures == 0 ? 0 : 1;
+    }
+
+
+    /// <summary>Counters only, and it says so by never touching the content columns.</summary>
+    private static int Diagnostics(ItemStore store, List<string> args)
+    {
+        var extra = new Dictionary<string, string>
+        {
+            ["os"] = Environment.OSVersion.VersionString,
+            ["runtime"] = Environment.Version.ToString(),
+            ["arch"] = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),
+            ["probe_version"] = typeof(Program).Assembly.GetName().Version?.ToString() ?? "unknown",
+        };
+        string text = DiagnosticsReport.Build(store, extra);
+        string? path = OptionValue(args, "--out");
+        if (path is not null) DiagnosticsReport.Write(store, path, extra);
+        Console.Write(text);
+        if (path is not null) Console.WriteLine($"written_to={path}");
+        return 0;
+    }
+
+    /// <summary>
+    /// The soak: copy things through the real clipboard for a while, then report what grew.
+    /// Short by design, because a hosted runner will not hold a job for 72 hours; the long one
+    /// runs on his machine.
+    /// </summary>
+    private static int Soak(ItemStore store, int minutes)
+    {
+        var process = Process.GetCurrentProcess();
+        process.Refresh();
+        int handlesAtStart = process.HandleCount;
+        long memoryAtStart = process.WorkingSet64;
+        long rowsAtStart = store.Count();
+
+        var reader = new ClipboardReader();
+        var service = new CaptureService(store, Array.Empty<string>());
+        var stopwatch = Stopwatch.StartNew();
+        int copies = 0;
+        int images = 0;
+
+        while (stopwatch.Elapsed < TimeSpan.FromMinutes(minutes))
+        {
+            string marker = "SOAK-" + copies.ToString(System.Globalization.CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..8];
+            if (copies % 20 == 19)
+            {
+                var wrote = ClipboardWriter.SetImage(TinyPng((byte)(copies % 256), 0x40, 0x90));
+                if (wrote.Ok) images++;
+            }
+            else
+            {
+                ClipboardWriter.SetText(marker + " the quick brown fox");
+            }
+            Thread.Sleep(150);
+            reader.ReadInto(service);
+            copies++;
+            Thread.Sleep(50);
+        }
+
+        process.Refresh();
+        int handlesAtEnd = process.HandleCount;
+        long memoryAtEnd = process.WorkingSet64;
+        long rowsAtEnd = store.Count();
+        string integrity = store.IntegrityCheck();
+        int orphans = store.CountOrphanFiles();
+
+        Console.WriteLine($"soak_minutes={minutes} copies={copies} images={images}");
+        Console.WriteLine($"rows_before={rowsAtStart} rows_after={rowsAtEnd}");
+        Console.WriteLine($"handles_before={handlesAtStart} handles_after={handlesAtEnd} delta={handlesAtEnd - handlesAtStart}");
+        Console.WriteLine(FormattableString.Invariant($"memory_before_mb={memoryAtStart / 1048576.0:F1} memory_after_mb={memoryAtEnd / 1048576.0:F1}"));
+        Console.WriteLine($"integrity={integrity} orphan_files={orphans}");
+
+        bool ok = integrity.Equals("ok", StringComparison.OrdinalIgnoreCase)
+                  && orphans == 0
+                  && handlesAtEnd - handlesAtStart <= 200;
+        Console.WriteLine(ok ? "soak: PASS" : "soak: FAIL");
+        return ok ? 0 : 1;
+    }
+
+    private static string? OptionValue(List<string> args, string name)
+    {
+        int index = args.IndexOf(name);
+        return index >= 0 && index + 1 < args.Count ? args[index + 1] : null;
     }
 
     private static bool WaitForRow(ItemStore store, string marker, int timeoutMs)

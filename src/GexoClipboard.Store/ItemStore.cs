@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using GexoClipboard.Core;
 using Microsoft.Data.Sqlite;
@@ -236,6 +237,33 @@ public sealed class ItemStore : IDisposable
         {
             VacuumLocked();
         }
+    }
+
+    /// <summary>SQLite's own integrity check, for the diagnostics report and the soak.</summary>
+    public string IntegrityCheck()
+    {
+        using var command = _reader.CreateCommand();
+        command.CommandText = "PRAGMA integrity_check;";
+        return Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture) ?? "unknown";
+    }
+
+    /// <summary>Files in the images folder that no row points at.</summary>
+    public int CountOrphanFiles()
+    {
+        var referenced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var command = _reader.CreateCommand())
+        {
+            command.CommandText = "SELECT image_path FROM items WHERE image_path IS NOT NULL;";
+            using var reader = command.ExecuteReader();
+            while (reader.Read()) referenced.Add(reader.GetString(0));
+        }
+
+        int orphans = 0;
+        foreach (string relative in Images.EnumerateStored())
+        {
+            if (!referenced.Contains(relative)) orphans++;
+        }
+        return orphans;
     }
 
     public ItemRecord? Get(long id)

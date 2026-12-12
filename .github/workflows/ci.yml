@@ -52,6 +52,22 @@ jobs:
           $p = Start-Process -FilePath $probe -ArgumentList @('security','--store',"$env:TEMP\gxcbsecurity") -NoNewWindow -Wait -PassThru
           if ($p.ExitCode -eq 77) { Write-Host "audit: no interactive desktop on this runner, nothing audited here" }
           elseif ($p.ExitCode -ne 0) { Write-Host "audit: $($p.ExitCode) case(s) failed" }
+      - name: Diagnostics export
+        # Counters only. The audit already proves the file cannot hold clipboard text.
+        continue-on-error: true
+        run: |
+          $app = ".\src\GexoClipboard.App\bin\Release\net8.0-windows\GexoClipboard.exe"
+          $p = Start-Process -FilePath $app -ArgumentList @('--diagnostics','--store',"$env:TEMP\gxcbsecurity",'--out',"$env:TEMP\gexo-diagnostics.txt") -NoNewWindow -Wait -PassThru
+          if (Test-Path "$env:TEMP\gexo-diagnostics.txt") { Get-Content "$env:TEMP\gexo-diagnostics.txt" } else { Write-Host "diagnostics: no file written, exit $($p.ExitCode)" }
+      - name: Soak, three minutes
+        # Short by design: the 72-hour soak runs on his machine. This one catches a handle leak
+        # or an orphan file that a single copy would not show.
+        continue-on-error: true
+        run: |
+          $probe = ".\tools\GexoClipboard.Probe\bin\Release\net8.0-windows\gxcbprobe.exe"
+          $p = Start-Process -FilePath $probe -ArgumentList @('soak','--minutes','3','--store',"$env:TEMP\gxcbsoak") -NoNewWindow -Wait -PassThru
+          if ($p.ExitCode -eq 77) { Write-Host "soak: no interactive desktop on this runner, nothing soaked here" }
+          elseif ($p.ExitCode -ne 0) { Write-Host "soak: failed, exit $($p.ExitCode)" }
       - name: Shell measurements
         # The three numbers the shell has to prove, on the same code path the hotkey uses.
         continue-on-error: true
