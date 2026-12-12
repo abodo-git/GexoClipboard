@@ -85,7 +85,7 @@ jobs:
         continue-on-error: true
         run: |
           $app = ".\src\GexoClipboard.App\bin\Release\net8.0-windows\GexoClipboard.exe"
-          $store = "$env:TEMP\gexoclipboard-measure-200"
+          $store = "$env:TEMP\gexoclipboard-screenshot"
           $shot = "$env:RUNNER_TEMP\palette.png"
           $p = Start-Process -FilePath $app -ArgumentList @('--screenshot','--store',$store,'--out',$shot) -NoNewWindow -Wait -PassThru
           if (-not (Test-Path $shot)) { Write-Host "screenshot: not written, exit $($p.ExitCode)"; exit 1 }

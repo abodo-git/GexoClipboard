@@ -4,6 +4,8 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using GexoClipboard.Core;
+using GexoClipboard.Platform;
 using GexoClipboard.Store;
 
 namespace GexoClipboard.App;
@@ -16,6 +18,66 @@ namespace GexoClipboard.App;
 /// </summary>
 internal static class ScreenshotRunner
 {
+    /// <summary>
+    /// Documentation only: an empty palette photographs as a blank box. These are made-up
+    /// entries with no personal data in them, added only when the store is empty, so the picture
+    /// shows what a real history looks like: a URL, a file path, a line of code and a picture.
+    /// </summary>
+    private static void SeedForThePicture(ItemStore store)
+    {
+        if (store.Count() > 0) return;
+
+        var service = new CaptureService(store, Array.Empty<string>());
+        var samples = new (ItemKind Kind, string Body)[]
+        {
+            (ItemKind.Url, "https://github.com/abodo-git/GexoClipboard"),
+            (ItemKind.Text, "Notes from the Thursday review: ship the palette, then the audit."),
+            (ItemKind.Files, "C:\\Users\\me\\Documents\\quarterly-report.xlsx"),
+            (ItemKind.Text, "dotnet publish src\\GexoClipboard.App -c Release -r win-x64 -o publish"),
+            (ItemKind.Text, "Cairo, 14:30, the third floor room, bring the printed sheet."),
+        };
+        foreach (var (kind, body) in samples)
+        {
+            service.Accept(new ClipboardFacts { SourceExe = "readme.exe" }, () => new CapturedItem
+            {
+                Kind = kind,
+                Body = body,
+                Preview = body,
+                SourceExe = "readme.exe",
+            });
+        }
+
+        // One picture, so the list shows a thumbnail rather than only text.
+        var dib = new byte[40 + 4 * 64 * 64];
+        BitConverter.GetBytes(40).CopyTo(dib, 0);
+        BitConverter.GetBytes(64).CopyTo(dib, 4);
+        BitConverter.GetBytes(64).CopyTo(dib, 8);
+        BitConverter.GetBytes((short)1).CopyTo(dib, 12);
+        BitConverter.GetBytes((short)32).CopyTo(dib, 14);
+        BitConverter.GetBytes(dib.Length - 40).CopyTo(dib, 20);
+        for (int i = 0; i < 64 * 64; i++)
+        {
+            int x = i % 64, y = i / 64;
+            dib[40 + i * 4 + 0] = (byte)(40 + y * 2);
+            dib[40 + i * 4 + 1] = (byte)(120 + x);
+            dib[40 + i * 4 + 2] = (byte)(200 - x);
+            dib[40 + i * 4 + 3] = 0xFF;
+        }
+
+        var encoded = DibImage.TryEncode(dib);
+        if (encoded is null) return;
+        service.Accept(new ClipboardFacts { SourceExe = "readme.exe" }, () => new CapturedItem
+        {
+            Kind = ItemKind.Image,
+            Preview = "screenshot 64x64",
+            ImagePng = encoded.Png,
+            Thumb = encoded.Thumbnail,
+            ImageWidth = encoded.Width,
+            ImageHeight = encoded.Height,
+            SourceExe = "readme.exe",
+        });
+    }
+
     public static int Run(StorePaths paths, string outPath)
     {
         int result = 1;
@@ -26,6 +88,7 @@ internal static class ScreenshotRunner
             {
                 using var store = new ItemStore(paths);
                 store.Initialize();
+                SeedForThePicture(store);
                 var model = new PaletteViewModel(store);
                 model.Refresh();
                 var window = new PaletteWindow(model, _ => { })
