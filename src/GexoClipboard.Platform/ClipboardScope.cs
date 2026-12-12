@@ -11,11 +11,16 @@ internal sealed class ClipboardScope : IDisposable
 
     private ClipboardScope(bool open) => _open = open;
 
-    public static ClipboardScope OpenWithRetry()
+    /// <summary>
+    /// Opens the clipboard. Pass an owner window when this process is about to put something
+    /// on it: the window becomes the clipboard's owner, which is what the per-application
+    /// ignore list matches on. With no owner the copy is anonymous and no list can catch it.
+    /// </summary>
+    public static ClipboardScope OpenWithRetry(IntPtr owner = default)
     {
         for (int attempt = 0; attempt < 12; attempt++)
         {
-            if (NativeMethods.OpenClipboard(IntPtr.Zero)) return new ClipboardScope(true);
+            if (NativeMethods.OpenClipboard(owner)) return new ClipboardScope(true);
             Thread.Sleep(15 + attempt * 5);
         }
         return new ClipboardScope(false);

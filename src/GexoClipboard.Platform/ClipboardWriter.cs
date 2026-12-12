@@ -155,9 +155,45 @@ public static class ClipboardWriter
 
     public static uint CurrentSequenceNumber() => NativeMethods.GetClipboardSequenceNumber();
 
+    [ThreadStatic] private static IntPtr _ownerWindow;
+    private static NativeMethods.WndProc? _ownerProc;
+    private static bool _ownerClassRegistered;
+    private static readonly object OwnerClassGate = new();
+
+    /// <summary>
+    /// A hidden message-only window for the thread that is writing. It makes this process the
+    /// clipboard's owner, which is what the ignore list matches on; a copy made with no owner
+    /// window belongs to nobody and no list can catch it.
+    /// </summary>
+    private static IntPtr OwnerWindow()
+    {
+        if (_ownerWindow != IntPtr.Zero) return _ownerWindow;
+
+        lock (OwnerClassGate)
+        {
+            if (!_ownerClassRegistered)
+            {
+                _ownerProc = (window, message, wParam, lParam) => NativeMethods.DefWindowProcW(window, message, wParam, lParam);
+                var windowClass = new NativeMethods.WNDCLASSEX
+                {
+                    cbSize = (uint)Marshal.SizeOf<NativeMethods.WNDCLASSEX>(),
+                    lpfnWndProc = _ownerProc,
+                    hInstance = NativeMethods.GetModuleHandleW(null),
+                    lpszClassName = "GexoClipboardClipboardOwner",
+                };
+                NativeMethods.RegisterClassExW(ref windowClass);
+                _ownerClassRegistered = true;
+            }
+        }
+
+        _ownerWindow = NativeMethods.CreateWindowExW(0, "GexoClipboardClipboardOwner", "GexoClipboard clipboard owner", 0,
+            0, 0, 0, 0, NativeMethods.HWND_MESSAGE, IntPtr.Zero, NativeMethods.GetModuleHandleW(null), IntPtr.Zero);
+        return _ownerWindow;
+    }
+
     private static ClipboardWriteResult Write(Func<ClipboardScope, bool> fill)
     {
-        using var scope = ClipboardScope.OpenWithRetry();
+        using var scope = ClipboardScope.OpenWithRetry(OwnerWindow());
         if (!scope.IsOpen) return new ClipboardWriteResult(false, 0, "could not open the clipboard");
         NativeMethods.EmptyClipboard();
         bool ok = fill(scope);

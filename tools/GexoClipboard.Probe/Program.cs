@@ -318,6 +318,8 @@ internal static class Program
 
         // 3. The ignore list, end to end, for every kind of payload. The probe ignores itself,
         //    which is what an ignored program's copy looks like to the capture path.
+        var owner = ProcessNames.OwnerOfClipboard();
+        Console.WriteLine($"clipboard_owner_exe={owner.Exe} ignore_entry={ownExe}");
         var ignoring = new CaptureService(store, new[] { ownExe });
         var ignoreCases = new (string Name, Func<ClipboardWriteResult> Write)[]
         {
@@ -370,6 +372,8 @@ internal static class Program
             }
         }
 
+        try
+        {
         // 5. Clear history: the rows, the files, the space, and the secret in the database.
         service.Accept(new ClipboardFacts { SourceExe = ownExe }, () => new CapturedItem
         {
@@ -422,6 +426,11 @@ internal static class Program
         }
         Check("no_secret_on_disk", holders.Count == 0,
             holders.Count == 0 ? "no file under the store root holds the secret text" : "files holding it: " + string.Join(", ", holders));
+        }
+        catch (Exception error)
+        {
+            Check("clear_delete_and_scan", false, $"threw {error.GetType().Name}: {error.Message}");
+        }
 
         Console.WriteLine($"failures={failures}");
         return failures == 0 ? 0 : 1;
@@ -444,7 +453,13 @@ internal static class Program
     private static bool FileHasText(string path, string text)
     {
         if (!File.Exists(path)) return false;
-        byte[] bytes = File.ReadAllBytes(path);
+        byte[] bytes;
+        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        using (var buffer = new MemoryStream())
+        {
+            stream.CopyTo(buffer);
+            bytes = buffer.ToArray();
+        }
         byte[] needle = System.Text.Encoding.UTF8.GetBytes(text);
         return bytes.AsSpan().IndexOf(needle) >= 0 ||
                bytes.AsSpan().IndexOf(System.Text.Encoding.Unicode.GetBytes(text)) >= 0;
