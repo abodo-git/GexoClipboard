@@ -490,6 +490,18 @@ internal static class Program
         var reader = new ClipboardReader();
         var service = new CaptureService(store, Array.Empty<string>());
 
+        // WPF's imaging stack and a good deal of the runtime hand native handles to the
+        // finalizer. Counting without collecting measures the finalizer falling behind, not a
+        // leak, so every sample is taken after a collect.
+        int HandlesNow()
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            process.Refresh();
+            return process.HandleCount;
+        }
+
         process.Refresh();
         int handlesAtStart = process.HandleCount;
         long memoryAtStart = process.WorkingSet64;
@@ -497,16 +509,14 @@ internal static class Program
 
         int WritePhase(int count)
         {
-            process.Refresh();
-            int before = process.HandleCount;
+            int before = HandlesNow();
             for (int i = 0; i < count; i++)
             {
                 ClipboardWriter.SetText("SOAKW-" + Guid.NewGuid().ToString("N")[..8] + " the quick brown fox");
                 Thread.Sleep(40);
             }
-            process.Refresh();
-            int after = process.HandleCount;
-            Console.WriteLine($"phase_write handles_before={before} handles_after={after} delta={after - before} copies={count}");
+            int after = HandlesNow();
+            Console.WriteLine($"phase_write handles_before={before} handles_after={after} (after a collect) delta={after - before} copies={count}");
             return after - before;
         }
 
@@ -524,9 +534,8 @@ internal static class Program
                     Console.WriteLine($"phase_read_at_{i + 1}={process.HandleCount} growth={process.HandleCount - before}");
                 }
             }
-            process.Refresh();
-            int after = process.HandleCount;
-            Console.WriteLine($"phase_read handles_before={before} handles_after={after} delta={after - before} reads={count}");
+            int after = HandlesNow();
+            Console.WriteLine($"phase_read handles_before={before} handles_after={after} (after a collect) delta={after - before} reads={count}");
             return after - before;
         }
 
@@ -549,9 +558,8 @@ internal static class Program
                 reader.ReadInto(service);
                 Thread.Sleep(50);
             }
-            process.Refresh();
-            int after = process.HandleCount;
-            Console.WriteLine($"phase_mixed handles_before={before} handles_after={after} delta={after - before} copies={count} images={images}");
+            int after = HandlesNow();
+            Console.WriteLine($"phase_mixed handles_before={before} handles_after={after} (after a collect) delta={after - before} copies={count} images={images}");
             return after - before;
         }
 
@@ -568,9 +576,8 @@ internal static class Program
                 reader.ReadInto(skipping);
                 Thread.Sleep(40);
             }
-            process.Refresh();
-            int after = process.HandleCount;
-            Console.WriteLine($"phase_read_skipped handles_before={before} handles_after={after} delta={after - before} reads={count}");
+            int after = HandlesNow();
+            Console.WriteLine($"phase_read_skipped handles_before={before} handles_after={after} (after a collect) delta={after - before} reads={count}");
             return after - before;
         }
 
@@ -590,9 +597,8 @@ internal static class Program
                 });
                 Thread.Sleep(40);
             }
-            process.Refresh();
-            int after = process.HandleCount;
-            Console.WriteLine($"phase_store handles_before={before} handles_after={after} delta={after - before} inserts={count}");
+            int after = HandlesNow();
+            Console.WriteLine($"phase_store handles_before={before} handles_after={after} (after a collect) delta={after - before} inserts={count}");
             return after - before;
         }
 
@@ -607,9 +613,8 @@ internal static class Program
                 TinyPng((byte)(i % 256), 0x40, 0x90);
                 Thread.Sleep(20);
             }
-            process.Refresh();
-            int after = process.HandleCount;
-            Console.WriteLine($"phase_encode handles_before={before} handles_after={after} delta={after - before} encodes={count}");
+            int after = HandlesNow();
+            Console.WriteLine($"phase_encode handles_before={before} handles_after={after} (after a collect) delta={after - before} encodes={count}");
             return after - before;
         }
 
@@ -626,20 +631,15 @@ internal static class Program
                 if ((i + 1) % 10 == 0)
                 {
                     process.Refresh();
-                    int now = process.HandleCount;
+                    int now = HandlesNow();
                     // WPF's imaging stack hands its native objects to the finalizer, so a count
                     // that drops after a collect is deferred, not leaked. This is the test.
-                    GC.Collect();
-                    GC.WaitForPendingFinalizers();
-                    GC.Collect();
-                    process.Refresh();
-                    int afterGc = process.HandleCount;
+                    int afterGc = HandlesNow();
                     Console.WriteLine($"phase_image_at_{i + 1}={now} growth={now - before} after_gc={afterGc} growth_after_gc={afterGc - before}");
                 }
             }
-            process.Refresh();
-            int after = process.HandleCount;
-            Console.WriteLine($"phase_image handles_before={before} handles_after={after} delta={after - before} images={count}");
+            int after = HandlesNow();
+            Console.WriteLine($"phase_image handles_before={before} handles_after={after} (after a collect) delta={after - before} images={count}");
             return after - before;
         }
 
@@ -676,24 +676,23 @@ internal static class Program
 
                 if (handlesAfterFirstHour is null && longRun.Elapsed >= TimeSpan.FromHours(1))
                 {
-                    process.Refresh();
-                    handlesAfterFirstHour = process.HandleCount;
+                    handlesAfterFirstHour = HandlesNow();
                     Console.WriteLine($"handles_after_first_hour={handlesAfterFirstHour}");
                     WriteReportLine(reportPath, longRun.Elapsed, hourCopies, process.HandleCount, process.WorkingSet64, store);
                     nextReport = longRun.Elapsed + TimeSpan.FromMinutes(10);
                 }
                 else if (longRun.Elapsed >= nextReport)
                 {
-                    process.Refresh();
-                    WriteReportLine(reportPath, longRun.Elapsed, hourCopies, process.HandleCount, process.WorkingSet64, store);
-                    Console.WriteLine($"soak_tick copies={hourCopies} handles={process.HandleCount} rows={store.Count()}");
+                    int sampled = HandlesNow();
+                    WriteReportLine(reportPath, longRun.Elapsed, hourCopies, sampled, process.WorkingSet64, store);
+                    Console.WriteLine($"soak_tick copies={hourCopies} handles={sampled} rows={store.Count()}");
                     nextReport = longRun.Elapsed + TimeSpan.FromMinutes(10);
                 }
             }
 
-            process.Refresh();
-            mixedDelta = handlesAfterFirstHour is { } first ? process.HandleCount - first : process.HandleCount - handlesAtStart;
-            Console.WriteLine($"long_soak copies={hourCopies} handles_after_first_hour={(handlesAfterFirstHour?.ToString() ?? "not reached")} handles_at_end={process.HandleCount} growth_after_first_hour={mixedDelta}");
+            int finalHandles = HandlesNow();
+            mixedDelta = handlesAfterFirstHour is { } first ? finalHandles - first : finalHandles - handlesAtStart;
+            Console.WriteLine($"long_soak copies={hourCopies} handles_after_first_hour={(handlesAfterFirstHour?.ToString() ?? "not reached")} handles_at_end={finalHandles} growth_after_first_hour={mixedDelta}");
         }
         else
         {

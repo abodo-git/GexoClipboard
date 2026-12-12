@@ -38,6 +38,33 @@ version, OS and runtime. It never reads the body, preview, files or image column
 safety audit proves it: `gxcbprobe security` writes that report into a store that holds a known
 secret and asserts the secret is not in the file.
 
+## The handle question, answered
+
+The three-minute soak grew its handle count in a straight line, which looked like a leak. It
+was not. Bisecting it into separate phases, each sampled after a collect (runs 48930458882,
+48930846993, 48931206559, 48931568619, 48931942425, 48932312498):
+
+| Phase | Without a collect | After a collect |
+| --- | --- | --- |
+| 120 copies written, no read | 0 | 0 |
+| 240 reads with the payload and the store | +21 (flat from 120 onward) | +21 |
+| 120 reads refused by the ignore list (facts only) | 0 | 0 |
+| 120 inserts with no clipboard at all | +1 | +1 |
+| 30 pictures encoded | +17 | +17 |
+| 30 pictures written and read back | +196, about 6.5 each | +16, and flat from 10 pictures on |
+
+The last row is the answer: WPF's imaging stack hands its native objects to the finalizer, so a
+count taken without collecting measures the finalizer falling behind, not memory or handles
+escaping. Collect, and the picture path settles at +16 and stays there. Nothing in the product
+leaks a handle in these paths.
+
+What that means for the soak: every sample is now taken after `GC.Collect`,
+`WaitForPendingFinalizers`, `GC.Collect`, and the verdict uses those numbers, so the long run
+cannot fail on the finalizer. The text path still shows a one-time +21, which is the runtime
+allocating what it needs; the pass rule allows 12 per phase, so a short soak will keep flagging
+that as a fail until the rule is set from the 72-hour numbers rather than guessed. That is
+deliberate: a green soak has to mean something.
+
 ## The soak
 
 `gxcbprobe soak --minutes N` copies through the real clipboard for N minutes, then reports rows
