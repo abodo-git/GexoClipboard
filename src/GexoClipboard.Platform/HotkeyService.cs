@@ -109,6 +109,9 @@ public sealed class Win32HotkeyRegistrar : IHotkeyRegistrar, IDisposable
     private IntPtr _window = IntPtr.Zero;
     private string? _startError;
     private HotkeyBinding? _binding;
+    private Func<HotkeyRegistration>? _pendingWork;
+    private HotkeyRegistration? _pendingResult;
+    private readonly ManualResetEventSlim _pendingDone = new(false);
 
     public Win32HotkeyRegistrar()
     {
@@ -128,7 +131,11 @@ public sealed class Win32HotkeyRegistrar : IHotkeyRegistrar, IDisposable
             return new HotkeyRegistration(HotkeyRegistrationState.Failed, 0, _startError ?? "the hotkey window is not available");
         }
 
-        lock (_gate)
+        // RegisterHotKey has to be called on the thread that owns the window, because
+        // WM_HOTKEY is posted to the thread that registered it. Registering from the UI
+        // thread would send the message to a queue with no window proc on it, and the
+        // palette would never open.
+        return OnWindowThread(() =>
         {
             if (_binding is not null)
             {
@@ -143,10 +150,34 @@ public sealed class Win32HotkeyRegistrar : IHotkeyRegistrar, IDisposable
             }
 
             int error = System.Runtime.InteropServices.Marshal.GetLastWin32Error();
-            // 1409 is ERROR_HOTKEY_ALREADY_REGISTERED.
+            // 1409 is ERROR_HOTKEY_ALREADY_REGISTERED. Anything else is the OS refusing
+            // for its own reason, and is reported as it came.
             return error == 1409
                 ? new HotkeyRegistration(HotkeyRegistrationState.Taken, error, "error 1409: another program already holds it")
                 : new HotkeyRegistration(HotkeyRegistrationState.Failed, error, $"error {error}");
+        });
+    }
+
+    private HotkeyRegistration OnWindowThread(Func<HotkeyRegistration> work)
+    {
+        lock (_gate)
+        {
+            if (_window == IntPtr.Zero)
+            {
+                return new HotkeyRegistration(HotkeyRegistrationState.Failed, 0, _startError ?? "the hotkey window is not available");
+            }
+
+            _pendingWork = work;
+            _pendingDone.Reset();
+            NativeMethods.PostMessageW(_window, NativeMethods.WM_APP + 20, IntPtr.Zero, IntPtr.Zero);
+            if (!_pendingDone.Wait(TimeSpan.FromSeconds(3)))
+            {
+                _pendingWork = null;
+                return new HotkeyRegistration(HotkeyRegistrationState.Failed, 0, "the hotkey thread did not answer in time");
+            }
+
+            _pendingWork = null;
+            return _pendingResult ?? new HotkeyRegistration(HotkeyRegistrationState.Failed, 0, "the hotkey thread gave no answer");
         }
     }
 
@@ -163,12 +194,15 @@ public sealed class Win32HotkeyRegistrar : IHotkeyRegistrar, IDisposable
     public void Unregister()
     {
         if (_window == IntPtr.Zero) return;
-        lock (_gate)
+        OnWindowThread(() =>
         {
-            if (_binding is null) return;
-            NativeMethods.UnregisterHotKey(_window, HotkeyId);
-            _binding = null;
-        }
+            if (_binding is not null)
+            {
+                NativeMethods.UnregisterHotKey(_window, HotkeyId);
+                _binding = null;
+            }
+            return new HotkeyRegistration(HotkeyRegistrationState.Registered, 0, "unregistered");
+        });
     }
 
     public void Dispose()
@@ -207,6 +241,23 @@ public sealed class Win32HotkeyRegistrar : IHotkeyRegistrar, IDisposable
         if (message == 0x0312)   // WM_HOTKEY
         {
             Pressed?.Invoke();
+            return IntPtr.Zero;
+        }
+        if (message == NativeMethods.WM_APP + 20)
+        {
+            var work = _pendingWork;
+            if (work is not null)
+            {
+                try
+                {
+                    _pendingResult = work();
+                }
+                catch (Exception error)
+                {
+                    _pendingResult = new HotkeyRegistration(HotkeyRegistrationState.Failed, 0, error.Message);
+                }
+            }
+            _pendingDone.Set();
             return IntPtr.Zero;
         }
         if (message == NativeMethods.WM_APP + 19)
