@@ -67,7 +67,16 @@ internal static class MeasureRunner
         string root = ArgumentValue(args, "--store") ?? Path.Combine(Path.GetTempPath(), "gexoclipboard-measure");
         var paths = new StorePaths(root);
         int seedRows = int.TryParse(ArgumentValue(args, "--seed"), out int seedCount) ? seedCount : 200;
-        Seed(paths, seedRows);
+        try
+        {
+            Seed(paths, seedRows);
+        }
+        catch (Exception error)
+        {
+            Console.WriteLine($"seed_exception={error.GetType().Name}: {error.Message}");
+            Console.WriteLine(error.StackTrace);
+            return 1;
+        }
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         int result = 0;
