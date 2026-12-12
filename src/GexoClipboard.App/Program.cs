@@ -25,6 +25,7 @@ internal static class Program
         using var single = new Mutex(true, @"Local\GexoClipboard", out bool isFirst);
         if (!isFirst) return 0;
 
+        bool warm = args.Contains("--warm");
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var host = new AppHost(Dispatcher.CurrentDispatcher, new StorePaths(storeRoot));
         var armed = host.ArmConfiguredHotkey();
@@ -94,7 +95,7 @@ internal static class MeasureRunner
         {
             try
             {
-                result = Measure(app.Dispatcher, paths);
+                result = Measure(app.Dispatcher, paths, warm);
             }
             catch (Exception error)
             {
@@ -108,7 +109,7 @@ internal static class MeasureRunner
         return result;
     }
 
-    private static int Measure(Dispatcher dispatcher, StorePaths paths)
+    private static int Measure(Dispatcher dispatcher, StorePaths paths, bool warm)
     {
         using var host = new AppHost(dispatcher, paths, startCapture: false);
         int failures = 0;
@@ -143,6 +144,12 @@ internal static class MeasureRunner
         host.ArmConfiguredHotkey();
 
         Console.WriteLine($"stage=default-rearmed live={host.Hotkeys.Live?.Describe() ?? "none"}");
+        if (warm)
+        {
+            double warmup = host.WarmPalette();
+            Console.WriteLine($"palette_warmup_ms={warmup:F1}");
+        }
+
         // 3. Hotkey press to drawn list, through the real message and the real window.
         var pressToDrawn = new List<double>();
         for (int i = 0; i < 5; i++)

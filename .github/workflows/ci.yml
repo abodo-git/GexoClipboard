@@ -62,6 +62,15 @@ jobs:
           $p = Start-Process -FilePath $app -ArgumentList @('--measure','--store',"$env:TEMP\gexoclipboard-measure-200",'--seed','200') -NoNewWindow -Wait -PassThru
           if ($p.ExitCode -eq 77) { Write-Host "shell: no interactive desktop on this runner, nothing measured here" }
           elseif ($p.ExitCode -ne 0) { Write-Host "shell: measurement exited $($p.ExitCode)" }
+      - name: Shell measurements with a warmed palette
+        # Does paying the window cost at startup take it off the first press, and what does
+        # that cost? Its own store so the comparison is like for like with the 200-row run.
+        continue-on-error: true
+        run: |
+          $app = ".\src\GexoClipboard.App\bin\Release\net8.0-windows\GexoClipboard.exe"
+          $p = Start-Process -FilePath $app -ArgumentList @('--measure','--warm','--store',"$env:TEMP\gexoclipboard-measure-warm",'--seed','200') -NoNewWindow -Wait -PassThru
+          if ($p.ExitCode -eq 77) { Write-Host "shell: no interactive desktop on this runner, nothing measured here" }
+          elseif ($p.ExitCode -ne 0) { Write-Host "shell: measurement exited $($p.ExitCode)" }
       - name: Shell measurements at 50,000 rows
         # The size a store reaches after months of use. If the shell stalls here it is a
         # defect, so it is measured on its own with its own store.

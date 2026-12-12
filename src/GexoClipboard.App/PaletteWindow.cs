@@ -117,6 +117,17 @@ public sealed class PaletteWindow : Window
         return stopwatch.Elapsed.TotalMilliseconds;
     }
 
+    /// <summary>Forces a layout pass without showing the window, for the startup warm-up.</summary>
+    public void WarmLayout()
+    {
+        var size = new System.Windows.Size(
+            double.IsNaN(Width) ? 720 : Width,
+            double.IsNaN(Height) ? 520 : Height);
+        Measure(size);
+        Arrange(new System.Windows.Rect(size));
+        UpdateLayout();
+    }
+
     public void FocusSearch() => _search.Focus();
 
     public void Pick() => _onPick(_model.Selected);

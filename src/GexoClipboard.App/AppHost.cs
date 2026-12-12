@@ -123,6 +123,26 @@ public sealed class AppHost : IDisposable
         }
     }
 
+    /// <summary>
+    /// Pays for creating a window and laying the palette out before the first press, so the
+    /// press he feels in the morning is not the one carrying WPF's cold start. Returns what it
+    /// cost at startup, which is the honest other side of the trade.
+    /// </summary>
+    public double WarmPalette()
+    {
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var model = new PaletteViewModel(_store);
+        model.Refresh();
+        var window = new PaletteWindow(model, _ => { });
+        var helper = new System.Windows.Interop.WindowInteropHelper(window);
+        helper.EnsureHandle();
+        window.WarmLayout();
+        window.Close();
+        model.Dispose();
+        stopwatch.Stop();
+        return stopwatch.Elapsed.TotalMilliseconds;
+    }
+
     /// <summary>Opens the palette and returns the milliseconds until it is drawn.</summary>
     public double OpenPaletteAndMeasure()
     {
