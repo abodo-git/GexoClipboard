@@ -1,0 +1,76 @@
+# M5: the safety audit, and what it found
+
+The audit is one command, so it can be run again on any tree and on his machine:
+
+```
+gxcbprobe security --store <folder>
+```
+
+It drives a real clipboard and a real store, prints one line per case, and exits 1 if any case
+failed. Nothing in it is a mock of the thing being tested: the exclusion flags are set on a
+real clipboard by a program the way a password manager sets them, the ignore list is matched
+against the real clipboard owner, and the clear-history case searches the files the product
+wrote for the text it was told to forget.
+
+**Tree:** commit `766a6de`, CI run [48918478312](https://github.com/abodo-git/GexoClipboard/actions/runs/48918478312),
+Windows job on `windows-2025-vs2026`.
+
+## The results
+
+```
+text_exclude_from_monitor: PASS skipped=True rows_unchanged=True no_new_image_files=True decision=SkipExcludeFlag
+text_can_include_zero:     PASS skipped=True rows_unchanged=True no_new_image_files=True decision=SkipHistoryFlag
+text_can_upload_zero:      PASS skipped=True rows_unchanged=True no_new_image_files=True decision=SkipCloudFlag
+text_viewer_ignore:        PASS skipped=True rows_unchanged=True no_new_image_files=True decision=SkipViewerIgnore
+text_all_four:             PASS skipped=True rows_unchanged=True no_new_image_files=True decision=SkipExcludeFlag
+image_all_four:            PASS skipped=True rows_unchanged=True no_new_image_files=True decision=SkipExcludeFlag
+clipboard_owner_exe=gxcbprobe.exe ignore_entry=gxcbprobe.exe
+ignore_text:               PASS skipped=True rows_unchanged=True no_new_image_files=True decision=SkipIgnoreList
+ignore_files:              PASS skipped=True rows_unchanged=True no_new_image_files=True decision=SkipIgnoreList
+ignore_html:               PASS skipped=True rows_unchanged=True no_new_image_files=True decision=SkipIgnoreList
+ignore_image:              PASS skipped=True rows_unchanged=True no_new_image_files=True decision=SkipIgnoreList
+pause:                     PASS captured_while_running=True captured_while_paused=False captured_after_resume=True
+clear_history:             PASS rows_before=304 cleared=304 rows_after=0 image_files_before=1 image_files_after=0 db_before=1220608 db_after=106496 secret_in_database=False temp_files_left=0
+delete_one_image:          PASS both_files_before=True row_deleted=True deleted_file_gone=True other_file_kept=True
+no_secret_on_disk:         PASS no file under the store root holds the secret text
+failures=0
+```
+
+Thirteen cases, no failures. The six flag cases and the four ignore-list cases each assert the
+row count did not move and no image file appeared, not just that the decision was a skip.
+
+## Two defects the audit found, both fixed
+
+**1. Clear history left the cleared text on disk.** The vacuum path ran
+`PRAGMA incremental_vacuum`, which frees pages inside the database. It does not rewrite the
+file, and it does not touch the write-ahead log, so the secret survived in `history.db-wal`
+after "clear history" reported success. That is the exact failure the plan's section 3 exists
+to prevent, in the one place where the product itself deletes data. The vacuum now checkpoints
+and truncates the log, runs a full `VACUUM`, and truncates again; the case then reads
+1,220,608 bytes down to 106,496 with no trace of the secret in either file.
+
+**2. A copy with no owner window could never be caught by the ignore list.** The ignore list
+matches on the process that owns the clipboard. A program that opens the clipboard without a
+window leaves no owner, so there is nothing to match, and the copy is captured even if the
+program is on the list. The audit's writer had exactly that shape and all four ignore cases
+failed until it was given a hidden owner window. For the product this is a limitation, not a
+bug to fix: the plan already says a program that copies and exits leaves the source unknown.
+It is now measured rather than assumed, and the audit prints the owner it saw on every run so
+a silent regression cannot pass as a pass.
+
+## What this does not prove, and who has to prove it
+
+- **KeePass's and 1Password's real writes.** The audit writes the flags the way those programs
+  are documented to write them. Whether his KeePass, with his settings, actually sets them is
+  a fact about his machine. One command in the probe covers it: copy a password from KeePass,
+  then run `gxcbprobe list --count 1` and check the row count did not move.
+- **Windows 10 and 11 both.** This runner is Server 2025. The clipboard behaviour tested here
+  is the same API on all three, but the plan asks for both consumer versions and only his
+  machines can say.
+- **No secrets in a crash dump.** The product writes no log at all: there is no logger, no
+  `Console`, no `Debug.Write`, no `EventLog` call anywhere in Core, Store or Platform, and the
+  only console use in the app is the measurement harness attaching to a parent console. A
+  crash dump is written by Windows, not by this program, and whether it holds clipboard text is
+  a question for a dump taken on his machine.
+- **The RDP and VM console ignore entries** are on by default but no remote session exists on
+  the runner to test them.

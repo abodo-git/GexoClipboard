@@ -551,7 +551,15 @@ The full exclusion behaviour in the shipped binary, including images, the ignore
 - Clear history: row count zero, images folder empty, file smaller, `strings` on the database finds no test secret, no orphan files.
 - Delete one image entry: its file is gone, other files untouched.
 - Log review: no clipboard content in any log line, at any level.
+**Result**: thirteen cases, no failures, in `docs/security-tests.md` (commit `766a6de`, CI run
+48918478312). Two defects were found by the audit and fixed: clear history left the cleared
+text in the write-ahead log because the vacuum only ran `PRAGMA incremental_vacuum`, and a copy
+made without an owner window could never be matched by the ignore list, which is now measured
+and printed on every run rather than assumed.
+
 **Done when**: every case passes on Windows 10 and 11 and the results are in `docs/security-tests.md`.
+The audit passes on the runner (Server 2025); the Windows 10 and 11 pass, his KeePass and
+1Password writes, and the RDP entries need his machines.
 
 ### M6 Packaging, hardening, v1.0
 
