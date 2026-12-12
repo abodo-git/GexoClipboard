@@ -89,6 +89,7 @@ internal static class MeasureRunner
             return 1;
         }
 
+        bool warm = args.Contains("--warm");
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         int result = 0;
         app.Startup += (_, _) =>
