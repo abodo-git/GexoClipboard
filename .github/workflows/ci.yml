@@ -47,5 +47,13 @@ jobs:
         continue-on-error: true
         run: |
           $app = ".\src\GexoClipboard.App\bin\Release\net8.0-windows\GexoClipboard.exe"
-          & $app --measure --store "$env:TEMP\gexoclipboard-measure"
+          & $app --measure --store "$env:TEMP\gexoclipboard-measure-200" --seed 200
+          if ($LASTEXITCODE -eq 77) { Write-Host "shell: no interactive desktop on this runner, nothing measured here" }
+      - name: Shell measurements at 50,000 rows
+        # The size a store reaches after months of use. If the shell stalls here it is a
+        # defect, so it is measured on its own with its own store.
+        continue-on-error: true
+        run: |
+          $app = ".\src\GexoClipboard.App\bin\Release\net8.0-windows\GexoClipboard.exe"
+          & $app --measure --store "$env:TEMP\gexoclipboard-measure-50k" --seed 50000
           if ($LASTEXITCODE -eq 77) { Write-Host "shell: no interactive desktop on this runner, nothing measured here" }

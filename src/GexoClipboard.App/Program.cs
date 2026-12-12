@@ -66,7 +66,8 @@ internal static class MeasureRunner
 
         string root = ArgumentValue(args, "--store") ?? Path.Combine(Path.GetTempPath(), "gexoclipboard-measure");
         var paths = new StorePaths(root);
-        Seed(paths, 200);
+        int seedRows = int.TryParse(ArgumentValue(args, "--seed"), out int seedCount) ? seedCount : 200;
+        Seed(paths, seedRows);
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         int result = 0;
@@ -92,6 +93,7 @@ internal static class MeasureRunner
     {
         using var host = new AppHost(dispatcher, paths, startCapture: false);
         int failures = 0;
+        Console.WriteLine($"stored_rows={host.Store.Count()}");
 
         // 1. The hotkey arms at the default, on this machine.
         host.Settings.Hotkey = HotkeyBinding.Default.Describe();
