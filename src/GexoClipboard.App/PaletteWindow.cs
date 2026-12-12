@@ -22,6 +22,7 @@ public sealed class PaletteWindow : Window
     private readonly PaletteViewModel _model;
     private readonly Action<ItemRecord?> _onPick;
     private readonly TextBox _search;
+    private readonly TextBlock _placeholder;
     private readonly ListBox _list;
     private readonly TextBlock _footer;
 
@@ -50,7 +51,27 @@ public sealed class PaletteWindow : Window
             BorderThickness = new Thickness(0),
             CaretBrush = Brushes.White,
         };
-        _search.TextChanged += (_, _) => _model.Query = _search.Text;
+        _search.TextChanged += (_, _) =>
+        {
+            _model.Query = _search.Text;
+            _placeholder.Visibility = string.IsNullOrEmpty(_search.Text)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        };
+
+        // Says what typing does, not what the box is: he never has to click it, so the line
+        // that matters is that he can just type. It disappears the moment there is text.
+        _placeholder = new TextBlock
+        {
+            Text = "اكتب عشان تدور",
+            FontSize = 16,
+            Margin = new Thickness(12, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Foreground = new SolidColorBrush(Color.FromRgb(0x7A, 0x7A, 0x86)),
+            IsHitTestVisible = false,
+            FlowDirection = FlowDirection.RightToLeft,
+        };
 
         _list = new ListBox
         {
@@ -73,14 +94,18 @@ public sealed class PaletteWindow : Window
             FontSize = 11,
         };
 
+        var searchRow = new Grid();
+        searchRow.Children.Add(_search);
+        searchRow.Children.Add(_placeholder);
+
         var layout = new Grid();
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(_search, 0);
+        Grid.SetRow(searchRow, 0);
         Grid.SetRow(_list, 1);
         Grid.SetRow(_footer, 2);
-        layout.Children.Add(_search);
+        layout.Children.Add(searchRow);
         layout.Children.Add(_list);
         layout.Children.Add(_footer);
         Content = layout;
