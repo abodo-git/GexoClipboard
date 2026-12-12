@@ -487,42 +487,73 @@ internal static class Program
     private static int Soak(ItemStore store, int minutes)
     {
         var process = Process.GetCurrentProcess();
+        var reader = new ClipboardReader();
+        var service = new CaptureService(store, Array.Empty<string>());
+
         process.Refresh();
         int handlesAtStart = process.HandleCount;
         long memoryAtStart = process.WorkingSet64;
         long rowsAtStart = store.Count();
 
-        var reader = new ClipboardReader();
-        var service = new CaptureService(store, Array.Empty<string>());
-        var stopwatch = Stopwatch.StartNew();
-        int copies = 0;
-        int images = 0;
-
-        while (stopwatch.Elapsed < TimeSpan.FromMinutes(minutes))
+        int WritePhase(int count)
         {
-            string marker = "SOAK-" + copies.ToString(System.Globalization.CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..8];
-            if (copies % 20 == 19)
+            process.Refresh();
+            int before = process.HandleCount;
+            for (int i = 0; i < count; i++)
             {
-                var wrote = ClipboardWriter.SetImage(TinyPng((byte)(copies % 256), 0x40, 0x90));
-                if (wrote.Ok) images++;
+                ClipboardWriter.SetText("SOAKW-" + Guid.NewGuid().ToString("N")[..8] + " the quick brown fox");
+                Thread.Sleep(40);
             }
-            else
-            {
-                ClipboardWriter.SetText(marker + " the quick brown fox");
-            }
-            Thread.Sleep(150);
-            reader.ReadInto(service);
-            copies++;
-            Thread.Sleep(50);
-
-            // The trend matters, not the total: a handle count that climbs in a straight line is
-            // a leak, one that settles is the runtime allocating what it needs once.
-            if (copies % 100 == 0)
-            {
-                process.Refresh();
-                Console.WriteLine($"handles_at_copy_{copies}={process.HandleCount}");
-            }
+            process.Refresh();
+            int after = process.HandleCount;
+            Console.WriteLine($"phase_write handles_before={before} handles_after={after} delta={after - before} copies={count}");
+            return after - before;
         }
+
+        int ReadPhase(int count)
+        {
+            process.Refresh();
+            int before = process.HandleCount;
+            for (int i = 0; i < count; i++)
+            {
+                reader.ReadInto(service);
+                Thread.Sleep(40);
+            }
+            process.Refresh();
+            int after = process.HandleCount;
+            Console.WriteLine($"phase_read handles_before={before} handles_after={after} delta={after - before} reads={count}");
+            return after - before;
+        }
+
+        int MixedPhase(int count)
+        {
+            process.Refresh();
+            int before = process.HandleCount;
+            int images = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (i % 20 == 19)
+                {
+                    if (ClipboardWriter.SetImage(TinyPng((byte)(i % 256), 0x40, 0x90)).Ok) images++;
+                }
+                else
+                {
+                    ClipboardWriter.SetText("SOAKM-" + Guid.NewGuid().ToString("N")[..8] + " the quick brown fox");
+                }
+                Thread.Sleep(150);
+                reader.ReadInto(service);
+                Thread.Sleep(50);
+            }
+            process.Refresh();
+            int after = process.HandleCount;
+            Console.WriteLine($"phase_mixed handles_before={before} handles_after={after} delta={after - before} copies={count} images={images}");
+            return after - before;
+        }
+
+        int writeDelta = WritePhase(120);
+        int readDelta = ReadPhase(120);
+        int mixedCopies = Math.Max(20, minutes * 100);
+        int mixedDelta = MixedPhase(mixedCopies);
 
         process.Refresh();
         int handlesAtEnd = process.HandleCount;
@@ -531,15 +562,14 @@ internal static class Program
         string integrity = store.IntegrityCheck();
         int orphans = store.CountOrphanFiles();
 
-        Console.WriteLine($"soak_minutes={minutes} copies={copies} images={images}");
-        Console.WriteLine($"rows_before={rowsAtStart} rows_after={rowsAtEnd}");
+        Console.WriteLine($"soak_minutes={minutes} rows_before={rowsAtStart} rows_after={rowsAtEnd}");
         Console.WriteLine($"handles_before={handlesAtStart} handles_after={handlesAtEnd} delta={handlesAtEnd - handlesAtStart}");
         Console.WriteLine(FormattableString.Invariant($"memory_before_mb={memoryAtStart / 1048576.0:F1} memory_after_mb={memoryAtEnd / 1048576.0:F1}"));
         Console.WriteLine($"integrity={integrity} orphan_files={orphans}");
 
         bool ok = integrity.Equals("ok", StringComparison.OrdinalIgnoreCase)
                   && orphans == 0
-                  && handlesAtEnd - handlesAtStart <= 200;
+                  && writeDelta <= 12 && readDelta <= 12 && mixedDelta <= 12;
         Console.WriteLine(ok ? "soak: PASS" : "soak: FAIL");
         return ok ? 0 : 1;
     }
