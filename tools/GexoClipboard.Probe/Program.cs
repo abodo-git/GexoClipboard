@@ -520,10 +520,11 @@ internal static class Program
             return after - before;
         }
 
+        int readTailGrowth = 0;
         int ReadPhase(int count)
         {
-            process.Refresh();
-            int before = process.HandleCount;
+            int before = HandlesNow();
+            int growthAtThreeQuarters = -1;
             for (int i = 0; i < count; i++)
             {
                 reader.ReadInto(service);
@@ -620,10 +621,11 @@ internal static class Program
             return after - before;
         }
 
+        int imageTailGrowth = 0;
         int ImagePhase(int count)
         {
-            process.Refresh();
-            int before = process.HandleCount;
+            int before = HandlesNow();
+            int growthBeforeLastTen = -1;
             for (int i = 0; i < count; i++)
             {
                 ClipboardWriter.SetImage(TinyPng((byte)(i % 256), 0x40, 0x90));
@@ -632,8 +634,8 @@ internal static class Program
                 Thread.Sleep(60);
                 if ((i + 1) % 10 == 0)
                 {
-                    process.Refresh();
                     int now = HandlesNow();
+                    if (i + 1 == count - 10) growthBeforeLastTen = now - before;
                     // WPF's imaging stack hands its native objects to the finalizer, so a count
                     // that drops after a collect is deferred, not leaked. This is the test.
                     int afterGc = HandlesNow();
