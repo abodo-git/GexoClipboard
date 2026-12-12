@@ -550,8 +550,28 @@ internal static class Program
             return after - before;
         }
 
+        // A read that is refused by the ignore list never touches the payload or the store, so
+        // it separates the clipboard path from the storage path.
+        int ReadSkippedPhase(int count)
+        {
+            string ownExe = Path.GetFileName(Environment.ProcessPath) ?? "gxcbprobe.exe";
+            var skipping = new CaptureService(store, new[] { ownExe });
+            process.Refresh();
+            int before = process.HandleCount;
+            for (int i = 0; i < count; i++)
+            {
+                reader.ReadInto(skipping);
+                Thread.Sleep(40);
+            }
+            process.Refresh();
+            int after = process.HandleCount;
+            Console.WriteLine($"phase_read_skipped handles_before={before} handles_after={after} delta={after - before} reads={count}");
+            return after - before;
+        }
+
         int writeDelta = 0;
         int readDelta = 0;
+        int skippedDelta = 0;
         int mixedDelta = 0;
 
         if (minutes > 10)
@@ -602,6 +622,7 @@ internal static class Program
         {
             writeDelta = WritePhase(120);
             readDelta = ReadPhase(120);
+            skippedDelta = ReadSkippedPhase(120);
             int mixedCopies = Math.Max(20, minutes * 100);
             mixedDelta = MixedPhase(mixedCopies);
         }
@@ -622,7 +643,7 @@ internal static class Program
                   && orphans == 0
                   && (minutes > 10
                       ? mixedDelta <= 20
-                      : writeDelta <= 12 && readDelta <= 12 && mixedDelta <= 12);
+                      : writeDelta <= 12 && readDelta <= 12 && skippedDelta <= 12 && mixedDelta <= 12);
         Console.WriteLine(ok ? "soak: PASS" : "soak: FAIL");
         return ok ? 0 : 1;
     }
