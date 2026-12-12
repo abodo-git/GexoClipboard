@@ -518,6 +518,11 @@ internal static class Program
             {
                 reader.ReadInto(service);
                 Thread.Sleep(40);
+                if ((i + 1) % 60 == 0)
+                {
+                    process.Refresh();
+                    Console.WriteLine($"phase_read_at_{i + 1}={process.HandleCount} growth={process.HandleCount - before}");
+                }
             }
             process.Refresh();
             int after = process.HandleCount;
@@ -644,7 +649,7 @@ internal static class Program
         else
         {
             writeDelta = WritePhase(120);
-            readDelta = ReadPhase(120);
+            readDelta = ReadPhase(240);
             skippedDelta = ReadSkippedPhase(120);
             storeDelta = StorePhase(120);
             int mixedCopies = Math.Max(20, minutes * 100);
