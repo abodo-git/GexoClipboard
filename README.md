@@ -4,7 +4,15 @@
 
 A Windows clipboard history manager: it keeps what you copy, text, copied file paths and images, and puts any of it back on the clipboard in one keystroke. It runs in the tray, opens from a global hotkey, and searches tens of thousands of entries instantly.
 
-**Status: core rules and the hotkey experiment.** No application yet. The detailed plan is in [PLAN.md](PLAN.md).
+**Status: the shell works.** Palette, tray, hotkey, settings, the safety audit and the portable
+build are in place; packaging and the 72-hour soak are the last milestone before a release, and
+nothing is released until he says so. The plan is in [PLAN.md](PLAN.md), and the numbers for
+each milestone are in [docs/](docs/).
+
+![The palette](docs/palette.png)
+
+*The palette: the search box, the list with a picture's thumbnail, and the keys along the
+bottom.*
 
 ## Shape
 
@@ -55,8 +63,27 @@ gxcbprobe paste <id>                    # put a stored item back, then paste it 
 
 The core library has no Windows dependency, so its tests run on Linux and Windows; CI does both.
 
+## Using it
+
+Copy things as you normally would. Press `Ctrl+Shift+Alt+V`, or click the tray icon, and the
+palette opens with the newest entries first. Type to search, arrows to move, `Enter` puts the
+selected entry back on the clipboard and closes the palette, `Esc` closes it and gives focus
+back to the window you came from, `Delete` asks before removing an entry and its image file.
+
 Before using it for real, read [docs/first-run-ar.md](docs/first-run-ar.md): what the protection
 covers and what it does not, and where pause and clear history are.
+
+## Where the numbers are
+
+| | |
+| --- | --- |
+| Core rules and their tests | [docs/m1-core.md](docs/m1-core.md) |
+| Storage, search, cleanup | [docs/perf.md](docs/perf.md) |
+| Capture and paste-back | [docs/m3-capture.md](docs/m3-capture.md) |
+| The shell: palette, hotkey, focus | [docs/m4-shell.md](docs/m4-shell.md) |
+| The safety audit | [docs/security-tests.md](docs/security-tests.md) |
+| Packaging, uninstall, diagnostics | [docs/m6-packaging.md](docs/m6-packaging.md) |
+| The 72-hour soak, two commands | [docs/soak-72h.md](docs/soak-72h.md) |
 
 ## Milestones
 

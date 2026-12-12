@@ -569,9 +569,32 @@ internal static class Program
             return after - before;
         }
 
+        int StorePhase(int count)
+        {
+            process.Refresh();
+            int before = process.HandleCount;
+            for (int i = 0; i < count; i++)
+            {
+                string body = "SOAKS-" + Guid.NewGuid().ToString("N")[..10] + " the quick brown fox";
+                service.Accept(new ClipboardFacts { SourceExe = "soak.exe" }, () => new CapturedItem
+                {
+                    Kind = ItemKind.Text,
+                    Body = body,
+                    Preview = body,
+                    SourceExe = "soak.exe",
+                });
+                Thread.Sleep(40);
+            }
+            process.Refresh();
+            int after = process.HandleCount;
+            Console.WriteLine($"phase_store handles_before={before} handles_after={after} delta={after - before} inserts={count}");
+            return after - before;
+        }
+
         int writeDelta = 0;
         int readDelta = 0;
         int skippedDelta = 0;
+        int storeDelta = 0;
         int mixedDelta = 0;
 
         if (minutes > 10)
@@ -623,6 +646,7 @@ internal static class Program
             writeDelta = WritePhase(120);
             readDelta = ReadPhase(120);
             skippedDelta = ReadSkippedPhase(120);
+            storeDelta = StorePhase(120);
             int mixedCopies = Math.Max(20, minutes * 100);
             mixedDelta = MixedPhase(mixedCopies);
         }
@@ -643,7 +667,7 @@ internal static class Program
                   && orphans == 0
                   && (minutes > 10
                       ? mixedDelta <= 20
-                      : writeDelta <= 12 && readDelta <= 12 && skippedDelta <= 12 && mixedDelta <= 12);
+                      : writeDelta <= 12 && readDelta <= 12 && skippedDelta <= 12 && storeDelta <= 12 && mixedDelta <= 12);
         Console.WriteLine(ok ? "soak: PASS" : "soak: FAIL");
         return ok ? 0 : 1;
     }
