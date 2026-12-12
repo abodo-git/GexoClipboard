@@ -623,10 +623,18 @@ internal static class Program
                 Thread.Sleep(60);
                 reader.ReadInto(service);
                 Thread.Sleep(60);
-                if ((i + 1) % 5 == 0)
+                if ((i + 1) % 10 == 0)
                 {
                     process.Refresh();
-                    Console.WriteLine($"phase_image_at_{i + 1}={process.HandleCount} growth={process.HandleCount - before}");
+                    int now = process.HandleCount;
+                    // WPF's imaging stack hands its native objects to the finalizer, so a count
+                    // that drops after a collect is deferred, not leaked. This is the test.
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                    process.Refresh();
+                    int afterGc = process.HandleCount;
+                    Console.WriteLine($"phase_image_at_{i + 1}={now} growth={now - before} after_gc={afterGc} growth_after_gc={afterGc - before}");
                 }
             }
             process.Refresh();
