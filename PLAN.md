@@ -573,6 +573,13 @@ Installer or portable folder, uninstall that removes the store or keeps it by ch
 - Full regression on both OS versions.
 **Done when**: the numbers hold and he approves the release.
 
+**State**: the portable folder publishes as one executable with no installer and no registry,
+`tools/uninstall.ps1` asks before it deletes the store, the diagnostics export writes counters
+only and the audit proves it holds no clipboard text, start with Windows is a real checkbox
+exercised by CI on every build, and `docs/soak-72h.md` is the 72-hour soak as two commands with
+a report line every ten minutes. What is not done: the 72-hour soak has not been run, Windows 10
+and 11 have not been tried, and nothing is packaged for him or published until he says so.
+
 ---
 
 ## 15. Test strategy across the whole product

@@ -4,7 +4,7 @@
 
 A Windows clipboard history manager: it keeps what you copy, text, copied file paths and images, and puts any of it back on the clipboard in one keystroke. It runs in the tray, opens from a global hotkey, and searches tens of thousands of entries instantly.
 
-**Status: the shell works.** Palette, tray, hotkey, settings, the safety audit and the portable
+**Status: feature complete, not released.** Palette, tray, hotkey, settings, the safety audit and the portable
 build are in place; packaging and the 72-hour soak are the last milestone before a release, and
 nothing is released until he says so. The plan is in [PLAN.md](PLAN.md), and the numbers for
 each milestone are in [docs/](docs/).
@@ -95,4 +95,4 @@ covers and what it does not, and where pause and clear history are.
 | M3 | Paste-back and the console probe | done, numbers in [docs/m3-capture.md](docs/m3-capture.md) |
 | M4 | The WPF shell: palette, tray, hotkey, settings | done, numbers in [docs/m4-shell.md](docs/m4-shell.md) |
 | M5 | Safety hardening and the audit | audit green, results in [docs/security-tests.md](docs/security-tests.md) |
-| M6 | Packaging and v1.0 | needs his approval before anything is published |
+| M6 | Packaging and v1.0 | portable folder, uninstall, diagnostics and the 72-hour soak instructions done; the soak itself runs on his machine. Nothing is published without his approval |
