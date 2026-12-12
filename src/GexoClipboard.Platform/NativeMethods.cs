@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace GexoClipboard.Platform;
 
 /// <summary>The Win32 entry points this project uses, in one place.</summary>
-internal static class NativeMethods
+public static class NativeMethods
 {
     public const uint CF_TEXT = 1;
     public const uint CF_BITMAP = 2;
@@ -143,4 +143,100 @@ internal static class NativeMethods
     public static extern IntPtr GetModuleHandleW(string? lpModuleName);
 
     public static readonly IntPtr HWND_MESSAGE = new(-3);
+
+    // --- hotkey ---
+    public const uint WM_HOTKEY = 0x0312;
+    public const int ERROR_HOTKEY_ALREADY_REGISTERED = 1409;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+    // --- focus ---
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetWindowTextW(IntPtr hWnd, System.Text.StringBuilder text, int maxCount);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetCursorPos(out POINT point);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    // --- tray ---
+    public const uint NIM_ADD = 0x0;
+    public const uint NIM_MODIFY = 0x1;
+    public const uint NIM_DELETE = 0x2;
+    public const uint NIF_MESSAGE = 0x1;
+    public const uint NIF_ICON = 0x2;
+    public const uint NIF_TIP = 0x4;
+    public const uint NIF_INFO = 0x10;
+    public const uint NIIF_INFO = 0x1;
+    public const uint WM_LBUTTONUP = 0x0202;
+    public const uint WM_RBUTTONUP = 0x0205;
+    public const uint MF_STRING = 0x0;
+    public const uint MF_SEPARATOR = 0x800;
+    public const uint MF_CHECKED = 0x8;
+    public const uint TPM_RIGHTBUTTON = 0x2;
+    public const uint TPM_RETURNCMD = 0x100;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct NOTIFYICONDATA
+    {
+        public uint cbSize;
+        public IntPtr hWnd;
+        public uint uID;
+        public uint uFlags;
+        public uint uCallbackMessage;
+        public IntPtr hIcon;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string szTip;
+        public uint dwState;
+        public uint dwStateMask;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)]
+        public string szInfo;
+        public uint uTimeoutOrVersion;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)]
+        public string szInfoTitle;
+        public uint dwInfoFlags;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern bool Shell_NotifyIconW(uint message, ref NOTIFYICONDATA data);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern IntPtr CreatePopupMenu();
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern bool AppendMenuW(IntPtr menu, uint flags, IntPtr idNewItem, string? newItem);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool DestroyMenu(IntPtr menu);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern int TrackPopupMenu(IntPtr menu, uint flags, int x, int y, int reserved, IntPtr hWnd, IntPtr rect);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern IntPtr LoadIconW(IntPtr hInstance, IntPtr iconName);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern IntPtr LoadImageW(IntPtr hInstance, string name, uint type, int cx, int cy, uint load);
+
 }

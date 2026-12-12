@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>GexoClipboard.App</RootNamespace>
+    <AssemblyName>GexoClipboard</AssemblyName>
+    <StartupObject>GexoClipboard.App.Program</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GexoClipboard.Platform\GexoClipboard.Platform.csproj" />
+  </ItemGroup>
+</Project>
