@@ -43,11 +43,46 @@ the window coming up. The plan's budget is under 100 ms to first paint at 50,000
 the palette data path measured 0.1 to 0.2 ms for the first page at 200 rows here and at
 125,000 rows in `docs/perf.md`, so the budget is not what is being spent.
 
-What this does not prove: a warm machine after a cold boot, a machine with a discrete GPU,
-or 50,000 rows in the shell's own list (this run seeded 200). The cold-start second is the
-honest worst case and it is the one that matters for the first hotkey press after login.
+The cold first press is not a fixed cost. On this machine it was 1587.5 ms in the run that
+seeded 200 rows, and 325.1 ms in the run that seeded 50,000 rows three minutes later, because
+by then Windows had the .NET assemblies and WPF's own files in the page cache. So the first
+press after a cold boot costs about a second and a half here, and the same press on a machine
+that has been up for a while costs a few hundred milliseconds. Nothing in the app warms it
+yet; M5 tries pre-creating the palette window at startup and says with a number whether that
+helps.
 
-## 2. Arming, and what happens when the combination is taken
+What this does not prove: a machine with a discrete GPU, or the first press after a real cold
+boot (this runner had already built the code, so its caches were partly warm). The 50,000-row
+case is measured separately below.
+
+## 2. The same at 50,000 rows
+
+The 200-row run only exercises the page path. A store that has been running for months holds
+tens of thousands of rows, so the same measurement was taken against a store seeded with
+50,000 real rows through the capture service, with the seed reporting what it actually wrote:
+
+```
+seed_rows_requested=50000 seed_rows_written=50000
+stored_rows=50000
+hotkey_press_sample_ms: 325.1
+hotkey_press_sample_ms: 88.2
+hotkey_press_sample_ms: 69.0
+hotkey_press_sample_ms: 109.1
+hotkey_press_sample_ms: 64.4
+open_call_to_drawn_ms: median=28.0 p95=39.9 n=5
+focus_returned=True
+failures=0
+```
+
+Median 88.2 ms against 90.2 ms at 200 rows, so the list does not get slower with the store
+this full: the palette asks for one page and the query is bounded, which is what
+`docs/perf.md` measured at the store level. The worst warm press was 109.1 ms, and the cold
+first press on this machine was 325.1 ms.
+
+Same tree, same run as the 200-row numbers above (commit `61f8286` plus the seed argument in
+`1daf156`, CI run [48916777330](https://github.com/abodo-git/GexoClipboard/actions/runs/48916777330)).
+
+## 3. Arming, and what happens when the combination is taken
 
 ```
 hotkey_armed=Ctrl+Shift+Alt+V
@@ -80,7 +115,7 @@ Two bugs were found and fixed by this measurement, both in the hotkey layer:
 - Every registrar used the same window class name, so a second one in the same process
   received messages meant for the first and timed out. One class per registrar now.
 
-## 3. Focus after picking an item
+## 4. Focus after picking an item
 
 ```
 focus_target_had_focus=True
