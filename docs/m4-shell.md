@@ -47,9 +47,19 @@ The cold first press is not a fixed cost. On this machine it was 1587.5 ms in th
 seeded 200 rows, and 325.1 ms in the run that seeded 50,000 rows three minutes later, because
 by then Windows had the .NET assemblies and WPF's own files in the page cache. So the first
 press after a cold boot costs about a second and a half here, and the same press on a machine
-that has been up for a while costs a few hundred milliseconds. Nothing in the app warms it
-yet; M5 tries pre-creating the palette window at startup and says with a number whether that
-helps.
+that has been up for a while costs a few hundred milliseconds. M5 tried warming it: a `--warm` mode that creates the palette window hidden at startup and
+forces a layout pass, so the first press reuses a window that already exists. On run
+[48919127178](https://github.com/abodo-git/GexoClipboard/actions/runs/48919127178) (commit
+`74b776a`) the warm-up cost **135.2 ms at startup** and the first press after it was
+**147.9 ms**, against **1364.3 ms** for the first press in the un-warmed run minutes earlier in
+the same job. The presses after that were 62.5, 67.1, 108.8 and 92.3 ms, median 92.3 ms.
+
+That comparison has a confound worth naming: the un-warmed run was the first launch on that
+machine after the build, so its page cache was colder than the warm run's. CI now also runs an
+un-warmed measurement immediately after the warm one, on the same machine and the same warm
+cache, so the next run says whether the warm-up removed the cost or the page cache did. Until
+that control lands, the honest reading is: warming costs about 135 ms at startup and the first
+press in a warmed process was 148 ms, but a fair cold-versus-warm number is still owed.
 
 What this does not prove: a machine with a discrete GPU, or the first press after a real cold
 boot (this runner had already built the code, so its caches were partly warm). The 50,000-row

@@ -55,6 +55,9 @@ gxcbprobe paste <id>                    # put a stored item back, then paste it 
 
 The core library has no Windows dependency, so its tests run on Linux and Windows; CI does both.
 
+Before using it for real, read [docs/first-run-ar.md](docs/first-run-ar.md): what the protection
+covers and what it does not, and where pause and clear history are.
+
 ## Milestones
 
 | | | |
