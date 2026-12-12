@@ -72,7 +72,16 @@ internal static class MeasureRunner
         int result = 0;
         app.Startup += (_, _) =>
         {
-            result = Measure(app.Dispatcher, paths);
+            try
+            {
+                result = Measure(app.Dispatcher, paths);
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine($"measure_exception={error.GetType().Name}: {error.Message}");
+                Console.WriteLine(error.StackTrace);
+                result = 1;
+            }
             app.Shutdown();
         };
         app.Run();
@@ -97,7 +106,7 @@ internal static class MeasureRunner
         {
             HotkeyBinding.TryParse("Ctrl+Alt+V", out var contested, out _);
             var held = other.TryRegister(contested);
-            Console.WriteLine($"conflict_holder_registered={held.Ok}");
+            Console.WriteLine($"conflict_holder_registered={held.Ok} conflict_holder_message={held.Message}");
 
             host.Settings.Hotkey = contested.Describe();
             var conflicted = host.ArmConfiguredHotkey();
@@ -107,10 +116,12 @@ internal static class MeasureRunner
             if (!conflicted.RequestedTaken || conflicted.Live is null) failures++;
         }
 
+        Console.WriteLine("stage=conflict-done");
         // Put the default back for the timing runs.
         host.Settings.Hotkey = HotkeyBinding.Default.Describe();
         host.ArmConfiguredHotkey();
 
+        Console.WriteLine($"stage=default-rearmed live={host.Hotkeys.Live?.Describe() ?? "none"}");
         // 3. Hotkey press to drawn list, through the real message and the real window.
         var pressToDrawn = new List<double>();
         for (int i = 0; i < 5; i++)
