@@ -411,11 +411,30 @@ public sealed class ItemStore : IDisposable
         command.ExecuteNonQuery();
     }
 
+    /// <summary>
+    /// Reclaims the space a delete left behind, and makes sure the deleted content is gone from
+    /// both files. A full VACUUM rewrites the database; the checkpoint truncates the
+    /// write-ahead log afterwards. Incremental vacuum alone leaves the old pages sitting in the
+    /// database and in the -wal file, which would mean "clear history" left the cleared text
+    /// readable on disk.
+    /// </summary>
     private void VacuumLocked()
     {
-        using var command = _writer.CreateCommand();
-        command.CommandText = "PRAGMA incremental_vacuum;";
-        command.ExecuteNonQuery();
+        using (var checkpoint = _writer.CreateCommand())
+        {
+            checkpoint.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+            checkpoint.ExecuteNonQuery();
+        }
+        using (var vacuum = _writer.CreateCommand())
+        {
+            vacuum.CommandText = "VACUUM;";
+            vacuum.ExecuteNonQuery();
+        }
+        using (var truncate = _writer.CreateCommand())
+        {
+            truncate.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+            truncate.ExecuteNonQuery();
+        }
     }
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;

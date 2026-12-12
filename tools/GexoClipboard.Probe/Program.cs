@@ -384,6 +384,20 @@ internal static class Program
         });
         var picture = ImageItem(0x10, 0xC0, 0x10);
         service.Accept(new ClipboardFacts { SourceExe = ownExe }, () => picture);
+        // A real store is bigger than a page, so give the vacuum something to reclaim and
+        // give the search something to find if the pages survive the delete.
+        string filler = new string('f', 2000);
+        for (int i = 0; i < 300; i++)
+        {
+            string body = Secret + "-bulk-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "-" + filler;
+            service.Accept(new ClipboardFacts { SourceExe = ownExe }, () => new CapturedItem
+            {
+                Kind = ItemKind.Text,
+                Body = body,
+                Preview = body[..120],
+                SourceExe = ownExe,
+            });
+        }
         long rowsBeforeClear = store.Count();
         long dbBefore = store.Paths.DatabaseBytes;
         int filesBeforeClear = ImageFileCount();
