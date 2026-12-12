@@ -514,6 +514,14 @@ internal static class Program
             reader.ReadInto(service);
             copies++;
             Thread.Sleep(50);
+
+            // The trend matters, not the total: a handle count that climbs in a straight line is
+            // a leak, one that settles is the runtime allocating what it needs once.
+            if (copies % 100 == 0)
+            {
+                process.Refresh();
+                Console.WriteLine($"handles_at_copy_{copies}={process.HandleCount}");
+            }
         }
 
         process.Refresh();
