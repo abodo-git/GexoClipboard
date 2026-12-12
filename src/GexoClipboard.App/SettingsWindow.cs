@@ -20,6 +20,7 @@ public sealed class SettingsWindow : Window
     private readonly TextBox _hotkey;
     private readonly TextBlock _hotkeyResult;
     private readonly TextBox _ignoreList;
+    private readonly CheckBox _warm;
     private readonly TextBlock _sizes;
 
     public SettingsWindow(AppHost host)
@@ -64,6 +65,16 @@ public sealed class SettingsWindow : Window
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         };
         panel.Children.Add(_ignoreList);
+
+        _warm = new CheckBox
+        {
+            Content = "Create the palette at startup, so the first press of the day is not slow "
+                      + "(about 0.16 s at login; helps most just after a reboot)",
+            IsChecked = host.Settings.WarmPaletteOnStart,
+            Margin = new Thickness(0, 8, 0, 12),
+            Foreground = Brushes.White,
+        };
+        panel.Children.Add(_warm);
 
         panel.Children.Add(Label("Store"));
         _sizes = new TextBlock
@@ -125,6 +136,7 @@ public sealed class SettingsWindow : Window
             _hotkeyResult.Text = error;
         }
 
+        _host.Settings.WarmPaletteOnStart = _warm.IsChecked == true;
         _host.Settings.IgnoreList = _ignoreList.Text
             .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToList();

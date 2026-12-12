@@ -50,6 +50,7 @@ internal static class Program
         var host = new AppHost(Dispatcher.CurrentDispatcher, new StorePaths(storeRoot));
         var armed = host.ArmConfiguredHotkey();
         host.StartTray();
+        if (host.Settings.WarmPaletteOnStart) host.WarmPaletteOnIdle();
         host.Settings.Save(host.Paths);
 
         if (armed.Live is null)

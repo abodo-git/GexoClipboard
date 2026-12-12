@@ -71,10 +71,20 @@ the rest: with the cache already warm, an un-warmed first press cost 313.3 ms an
 cost 167.6 ms, for 164.0 ms paid at startup. On a cold machine the trade is much better than
 one for one: about 1.1 s off the first press for 164 ms at login.
 
-What that means: pre-creating the palette at startup is worth doing, and it is a real trade
-rather than free, so it is his call whether the app pays 164 ms at login to save up to a second
-on the first press of the day. Nothing in the shipped app warms the palette yet; the mode
-exists and is measured.
+What that means, and what the app does: pre-creating the palette at startup is on by default.
+It costs about 160 ms at login, once, and the window it creates is never shown and never
+activated: it is created off screen at zero opacity with `ShowActivated = false` and closed
+again, so nothing can flash or take focus at login. The work happens on the dispatcher's
+ApplicationIdle priority, after the tray and the hotkey are up, so login is not held up by it.
+Settings has a switch to turn it off.
+
+Two honest caveats to keep next to these numbers. The saving is largest on a cold machine,
+which is the first launch after a reboot: there it took the first press from 1125.9 ms to
+167.6 ms. On a machine that has been up for a while the saving is about 145 ms, because the
+page cache has already done most of the work, so anyone measuring this later on a warm machine
+and concluding the feature does nothing would be measuring the smaller half of it. And every
+number here is from a software-rendering server VM; his machine with a real GPU should be
+faster on both sides of the trade, which nobody has measured yet.
 
 What this does not prove: a machine with a discrete GPU, or the first press after a real cold
 boot (this runner had already built the code, so its caches were partly warm). The 50,000-row

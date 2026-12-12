@@ -133,7 +133,15 @@ public sealed class AppHost : IDisposable
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         var model = new PaletteViewModel(_store);
         model.Refresh();
-        var window = new PaletteWindow(model, _ => { });
+        var window = new PaletteWindow(model, _ => { })
+        {
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            Opacity = 0,
+            WindowStyle = System.Windows.WindowStyle.None,
+            Left = -32000,
+            Top = -32000,
+        };
         var helper = new System.Windows.Interop.WindowInteropHelper(window);
         helper.EnsureHandle();
         window.WarmLayout();
@@ -141,6 +149,28 @@ public sealed class AppHost : IDisposable
         model.Dispose();
         stopwatch.Stop();
         return stopwatch.Elapsed.TotalMilliseconds;
+    }
+
+    /// <summary>
+    /// Warms the palette once the app is idle, so login is not held up by it. Never shown and
+    /// never activated: the window is created off screen at zero opacity and closed again.
+    /// </summary>
+    public void WarmPaletteOnIdle()
+    {
+        _dispatcher.BeginInvoke(
+            new Action(() =>
+            {
+                try
+                {
+                    WarmPalette();
+                }
+                catch (Exception)
+                {
+                    // A warm-up that fails is not worth a crash at login; the first press will
+                    // simply be slower, which is what happened before this existed.
+                }
+            }),
+            System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
 
     /// <summary>Opens the palette and returns the milliseconds until it is drawn.</summary>
