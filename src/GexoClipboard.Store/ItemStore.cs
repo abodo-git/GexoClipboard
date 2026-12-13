@@ -229,11 +229,7 @@ public sealed class ItemStore : IDisposable
     {
         long rows = Count();
         int onDisk = Images.Count();
-        if (rows == 0 && onDisk > 0)
-        {
-            return new OrphanSweepResult(0, true, onDisk, rows);
-        }
-
+        // NEGATIVE CONTROL ONLY: guard deliberately removed to watch the test go red.
         int deleted = SweepOrphans();
         return new OrphanSweepResult(deleted, false, onDisk, rows);
     }
