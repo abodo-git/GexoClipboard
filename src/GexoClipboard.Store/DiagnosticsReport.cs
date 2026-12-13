@@ -30,6 +30,11 @@ public static class DiagnosticsReport
         text.AppendLine("image_files=" + stats.ImageFiles.ToString(CultureInfo.InvariantCulture));
         text.AppendLine("integrity=" + store.IntegrityCheck());
         text.AppendLine("orphan_files=" + store.CountOrphanFiles().ToString(CultureInfo.InvariantCulture));
+        // The startup sweep refuses to delete when the database is empty and pictures are on
+        // disk, because that is what a lost database looks like. Say which state this store is in.
+        text.AppendLine("orphan_sweep=" + (stats.Items == 0 && stats.ImageFiles > 0
+            ? "skipped_empty_database_with_images"
+            : "normal"));
 
         if (extra is not null)
         {

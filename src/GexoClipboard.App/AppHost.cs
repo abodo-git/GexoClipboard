@@ -37,7 +37,7 @@ public sealed class AppHost : IDisposable
         Paths = paths ?? throw new ArgumentNullException(nameof(paths));
         _store = new ItemStore(paths);
         _store.Initialize();
-        _store.SweepOrphans();
+        StartupSweep = _store.SweepOrphansAtStartup();
 
         Settings = AppSettings.Load(paths);
         if (binding is not null) Settings.Hotkey = binding.Describe();
@@ -56,6 +56,9 @@ public sealed class AppHost : IDisposable
     public AppSettings Settings { get; }
 
     public ItemStore Store => _store;
+
+    /// <summary>What the startup sweep did. Skipped means an empty database with pictures on disk.</summary>
+    public OrphanSweepResult? StartupSweep { get; private set; }
 
     public HotkeyService Hotkeys => _hotkeys;
 

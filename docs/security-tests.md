@@ -75,9 +75,18 @@ that path uses the same preview-then-ask dialog.
 One thing does delete files without asking, and it is worth naming because it looks like a wipe
 if it ever goes wrong: at startup the app removes image files in the images folder that no row
 points at, the leftovers a crash can leave behind. It deletes files, never rows, and only files
-whose picture has no entry. If the database were ever lost while the images folder survived, that
-sweep would delete the pictures, so a backup of the folder is the database and the images
-together, never one of them.
+whose picture has no entry.
+
+It has one guard, and the guard is the point. Crash leftovers appear next to a populated store.
+An **empty** store with pictures on disk is what a lost or unreadable database looks like, and in
+that state every picture has no row pointing at it, so an unguarded sweep would delete the only
+surviving copy of the thing the user cares about. So when the store comes up with no entries and
+the images folder is not empty, the sweep does nothing, the settings window says so in a line of
+its own, and the diagnostics report records `orphan_sweep=skipped_empty_database_with_images`.
+Two tests hold that in place: leftovers beside a real store are removed, and an empty database
+with pictures on disk is left alone.
+
+Which is why a backup is the database and the images folder together, never one of them.
 
 ## What this does not prove, and who has to prove it
 

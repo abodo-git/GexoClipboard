@@ -94,6 +94,19 @@ public sealed class SettingsWindow : Window
             Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0xA6)),
         };
         panel.Children.Add(_sizes);
+
+        if (_host.StartupSweep is { Skipped: true } sweep)
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = $"At startup the images folder held {sweep.ImageFilesOnDisk:N0} pictures but the database "
+                       + "had no entries, so nothing was deleted. That usually means the database was lost, and "
+                       + "the pictures are still there.",
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 12),
+                Foreground = new SolidColorBrush(Color.FromRgb(0xE0, 0xB0, 0x60)),
+            });
+        }
         UpdateSizes();
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };

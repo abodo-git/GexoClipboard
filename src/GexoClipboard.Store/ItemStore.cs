@@ -215,6 +215,26 @@ public sealed class ItemStore : IDisposable
         }
     }
 
+    /// <summary>
+    /// The startup sweep, with the one guard that keeps it from tidying away a lost database.
+    /// Crash leftovers appear next to a populated store. An empty store with pictures on disk is
+    /// the signature of a database that was lost or opened empty, and in that case every picture
+    /// has no row pointing at it, so an unguarded sweep would delete the only surviving copy of
+    /// the thing the user cares about. In that case it does nothing and says so.
+    /// </summary>
+    public OrphanSweepResult SweepOrphansAtStartup()
+    {
+        long rows = Count();
+        int onDisk = Images.Count();
+        if (rows == 0 && onDisk > 0)
+        {
+            return new OrphanSweepResult(0, true, onDisk, rows);
+        }
+
+        int deleted = SweepOrphans();
+        return new OrphanSweepResult(deleted, false, onDisk, rows);
+    }
+
     /// <summary>Deletes image files with no row, and temporary files from a crash.</summary>
     public int SweepOrphans()
     {
