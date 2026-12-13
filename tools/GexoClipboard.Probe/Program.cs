@@ -267,7 +267,7 @@ internal static class Program
         if (existing > 0 && !args.Contains("--allow-wipe"))
         {
             Console.WriteLine($"refusing to run: this store holds {existing:N0} entries and the audit clears it at the end.");
-            Console.WriteLine("Run it against a throwaway store instead:  gxcbprobe security --store %TEMP%\gexo-audit");
+            Console.WriteLine(@"Run it against a throwaway store instead:  gxcbprobe security --store %TEMP%\gexo-audit");
             Console.WriteLine("If you really mean to destroy this store, add --allow-wipe.");
             return 1;
         }
