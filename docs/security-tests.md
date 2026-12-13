@@ -68,9 +68,16 @@ a silent regression cannot pass as a pass.
    that already holds entries unless `--allow-wipe` is passed, and says where to point it
    instead.
 
-There is no other path: no reset command, no maintenance step, no scheduled cleanup. Automatic
-deletion only happens if he switches a cleanup rule on himself, and that path uses the same
-preview-then-ask dialog.
+There is no other path that removes rows: no reset command, no maintenance step, no scheduled
+cleanup. Automatic deletion of rows only happens if he switches a cleanup rule on himself, and
+that path uses the same preview-then-ask dialog.
+
+One thing does delete files without asking, and it is worth naming because it looks like a wipe
+if it ever goes wrong: at startup the app removes image files in the images folder that no row
+points at, the leftovers a crash can leave behind. It deletes files, never rows, and only files
+whose picture has no entry. If the database were ever lost while the images folder survived, that
+sweep would delete the pictures, so a backup of the folder is the database and the images
+together, never one of them.
 
 ## What this does not prove, and who has to prove it
 
