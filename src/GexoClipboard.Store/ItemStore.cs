@@ -18,6 +18,9 @@ public sealed record ItemFilter(
 /// The SQLite store: one writer connection and one reader connection, both in WAL
 /// mode, and the images folder beside the database (section 8).
 /// </summary>
+/// <summary>What the startup sweep did, and whether it refused to do anything.</summary>
+public sealed record OrphanSweepResult(int Deleted, bool Skipped, int ImageFilesOnDisk, long Rows);
+
 public sealed class ItemStore : IDisposable
 {
     /// <summary>How many newest matches a search considers before ordering (section 8.4).</summary>
