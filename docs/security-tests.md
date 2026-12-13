@@ -58,6 +58,46 @@ bug to fix: the plan already says a program that copies and exits leaves the sou
 It is now measured rather than assumed, and the audit prints the owner it saw on every run so
 a silent regression cannot pass as a pass.
 
+## The two ways this program can delete history, and what each asks first
+
+1. **Settings, Clear history.** It builds a preview first and shows it in the same dialog that
+   asks: how many entries, how much space, how much of it is images, and the oldest and newest
+   entry that will go. Nothing is deleted until he answers Yes, and pinned entries are kept.
+2. **`gxcbprobe security`**, the audit. It ends by clearing the store it was given, which is
+   right for a throwaway store and catastrophic for his. It now refuses to run against a store
+   that already holds entries unless `--allow-wipe` is passed, and says where to point it
+   instead.
+
+There is no other path: no reset command, no maintenance step, no scheduled cleanup. Automatic
+deletion only happens if he switches a cleanup rule on himself, and that path uses the same
+preview-then-ask dialog.
+
+## What this does not prove, and who has to prove it
+
+- **KeePass's and 1Password's real writes.** The audit writes the flags the way those programs
+  are documented to write them. Whether his KeePass, with his settings, actually sets them is a
+  fact about his machine, and it is checked with a throwaway entry in a throwaway store:
+
+  1. In each password manager, create a new entry whose password is exactly
+     `TEST-not-a-real-password-1234`. Nothing else, no real account.
+  2. Copy that fake password.
+  3. Look at what the store took, without touching the store he uses. Either run the trial
+     against a disposable store:
+     `gxcbprobe list --store %TEMP%\gexo-trial --count 5`, or, if the app is already running on
+     his own store, look at the newest rows in the palette and delete just the fake one there
+     (select it, Delete, confirm).
+  4. Delete the fake entry in the password manager.
+
+  **A trial must never clear his own history.** Clearing is how a test cleans up after itself in
+  an empty profile; on his machine it is months of his own entries. If a trial leaves the fake
+  row behind, delete that row and nothing else.
+
+  Why the fake entry at all: this test exists because the flag is unverified, and an unverified
+  flag means an unflagged copy is captured. Copying a real password to find that out would put
+  that password in `history.db` as the price of the test. Never copy a real credential for it,
+  and never send a history dump or a sample of what was copied: the answer is the newest row's
+  first characters, and the fake entry makes even that harmless.
+
 ## What this does not prove, and who has to prove it
 
 - **KeePass's and 1Password's real writes.** The audit writes the flags the way those programs

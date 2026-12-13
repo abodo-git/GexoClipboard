@@ -3,7 +3,7 @@
 //   gxcbprobe selftest                     write, capture, read back, report
 //   gxcbprobe latency [--count N]          the two numbers: copy to row, and an excluded copy
 //   gxcbprobe flags                        each exclusion flag on a real clipboard, then check nothing was stored
-//   gxcbprobe security                     the M5 audit: flags, ignore list, pause, clear history, delete one image
+//   gxcbprobe security [--allow-wipe]      the M5 audit; it clears the store at the end, so give it a throwaway one
 //   gxcbprobe diagnostics [--out FILE]     counters only, nothing he copied
 //   gxcbprobe soak [--minutes N]           copies for a while, then handles, memory, integrity, orphans
 //   gxcbprobe device [--out FILE]          the device checks, one at a time, recorded
@@ -71,7 +71,7 @@ internal static class Program
             "selftest" => Selftest(store),
             "latency" => await Latency(store, count),
             "flags" => Flags(store),
-            "security" => Security(store),
+            "security" => Security(store, rest),
             "diagnostics" => Diagnostics(store, rest),
             "soak" => Soak(store, IntOption(rest, "--minutes", 5), OptionValue(rest, "--report")),
             "device" => DeviceChecks.Run(store, OptionValue(rest, "--out"), !Console.IsInputRedirected),
@@ -256,9 +256,22 @@ internal static class Program
     /// the last one searches everything the product wrote for the secret it was given. One
     /// line per case, exit 1 if any of them failed.
     /// </summary>
-    private static int Security(ItemStore store)
+    private static int Security(ItemStore store, List<string> args)
     {
         int failures = 0;
+
+        // The audit ends by clearing the store. That is the point of it, and it is exactly why
+        // it must never run against the history he has built up: pointed at his real store, it
+        // would delete months of it to prove a flag works.
+        long existing = store.Count();
+        if (existing > 0 && !args.Contains("--allow-wipe"))
+        {
+            Console.WriteLine($"refusing to run: this store holds {existing:N0} entries and the audit clears it at the end.");
+            Console.WriteLine("Run it against a throwaway store instead:  gxcbprobe security --store %TEMP%\gexo-audit");
+            Console.WriteLine("If you really mean to destroy this store, add --allow-wipe.");
+            return 1;
+        }
+
         void Check(string name, bool ok, string detail)
         {
             Console.WriteLine($"{name}: {(ok ? "PASS" : "FAIL")} {detail}");

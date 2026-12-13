@@ -60,7 +60,7 @@ jobs:
         continue-on-error: true
         run: |
           $probe = ".\tools\GexoClipboard.Probe\bin\Release\net8.0-windows\gxcbprobe.exe"
-          $p = Start-Process -FilePath $probe -ArgumentList @('security','--store',"$env:TEMP\gxcbsecurity") -NoNewWindow -Wait -PassThru
+          $p = Start-Process -FilePath $probe -ArgumentList @('security','--store',"$env:TEMP\gxcbsecurity",'--allow-wipe') -NoNewWindow -Wait -PassThru
           if ($p.ExitCode -eq 77) { Write-Host "audit: no interactive desktop on this runner, nothing audited here" }
           elseif ($p.ExitCode -ne 0) { Write-Host "audit: $($p.ExitCode) case(s) failed" }
       - name: Diagnostics export
