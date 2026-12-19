@@ -129,4 +129,4 @@ covers and what it does not, and where pause and clear history are.
 | M3 | Paste-back and the console probe | done, numbers in [docs/m3-capture.md](docs/m3-capture.md) |
 | M4 | The WPF shell: palette, tray, hotkey, settings | done, numbers in [docs/m4-shell.md](docs/m4-shell.md) |
 | M5 | Safety hardening and the audit | audit green, results in [docs/security-tests.md](docs/security-tests.md) |
-| M6 | Packaging and v1.0 | portable folder, uninstall, diagnostics and the 72-hour soak instructions done; the soak itself runs on his machine. Nothing is published without his approval |
+| M6 | Packaging and v1.0 | released as [v1.0.0](https://github.com/abodo-git/GexoClipboard/releases/tag/v1.0.0): self-contained portable zip, uninstall, diagnostics. Open known limitations: the 72-hour soak and the device pass, both of which run on his machine |
