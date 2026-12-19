@@ -1,0 +1,181 @@
+name: Release
+
+# The release the owner approved on 19 December 2026: one self-contained portable folder, zipped,
+# smoked from the zip the way a person gets it, then attached to a GitHub release. No installer,
+# no store, nothing signed.
+#
+# Two ways in:
+#   - push a tag vX.Y.Z: package, smoke, then create the release with the zip and its sha256
+#   - workflow_dispatch: package and smoke only, so the whole path can be proven before a tag
+#     exists. Nothing is published by a dispatch run.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  VERSION: '1.0.0'
+  ZIP: 'GexoClipboard-1.0.0-win-x64.zip'
+
+jobs:
+  package:
+    name: Package the portable folder
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish, self-contained so no .NET runtime is needed
+        # Single file, runtime included. A framework-dependent build of this app is about 2 MB and
+        # needs the .NET 8 desktop runtime, which a Windows 10 machine often does not have; this
+        # one is tens of MB and needs nothing.
+        run: |
+          dotnet publish src\GexoClipboard.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+          if (-not (Test-Path publish\GexoClipboard.exe)) { throw "no GexoClipboard.exe after publish" }
+          $exe = Get-Item publish\GexoClipboard.exe
+          Write-Host ("exe_bytes=" + $exe.Length)
+          Write-Host ("exe_version=" + $exe.VersionInfo.FileVersion)
+          if ($exe.Length -lt 40MB) { throw "the exe is only $($exe.Length) bytes, which is a framework-dependent build, not a self-contained one" }
+
+      - name: The artifact's version is the version this release says it is
+        run: |
+          $fv = (Get-Item publish\GexoClipboard.exe).VersionInfo.FileVersion
+          if (-not $fv.StartsWith($env:VERSION)) { throw "artifact version $fv is not $env:VERSION" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $tag = $env:GITHUB_REF_NAME -replace '^v', ''
+            if ($tag -ne $env:VERSION) { throw "tag $tag does not match version $env:VERSION" }
+            Write-Host "tag_matches_version=$tag"
+          } else {
+            Write-Host "no tag on this run: packaging only, nothing will be published"
+          }
+          $rc = Get-ChildItem publish -Filter *.runtimeconfig.json -ErrorAction SilentlyContinue
+          if ($rc) { throw "a runtimeconfig.json is in the folder, so this is not a single-file build" }
+          Write-Host "single_file=yes runtimeconfig=none"
+
+      - name: Assemble the folder a person unzips
+        run: |
+          Copy-Item README.md, CHANGELOG.md publish\
+          New-Item -ItemType Directory publish\docs -Force | Out-Null
+          Copy-Item docs\*.md, docs\palette.png publish\docs\
+          Copy-Item tools\uninstall.ps1 publish\
+          Get-ChildItem publish | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Zip and hash
+        run: |
+          Compress-Archive -Path publish\* -DestinationPath $env:ZIP -CompressionLevel Optimal -Force
+          $h = (Get-FileHash $env:ZIP -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$h  $env:ZIP" | Set-Content "$env:ZIP.sha256" -Encoding ascii -NoNewline
+          Write-Host "sha256=$h"
+          Write-Host ("zip_bytes=" + (Get-Item $env:ZIP).Length)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gexoclipboard-portable
+          path: |
+            GexoClipboard-1.0.0-win-x64.zip
+            GexoClipboard-1.0.0-win-x64.zip.sha256
+
+  smoke:
+    name: Smoke from the zip, the way a person gets it
+    needs: package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: gexoclipboard-portable
+
+      - name: The hash beside the zip matches the zip
+        run: |
+          $expected = ((Get-Content "$env:ZIP.sha256" -Raw).Trim() -split '\s+')[0]
+          $actual = (Get-FileHash $env:ZIP -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($expected -ne $actual) { throw "sha256 mismatch: the file says $expected, the zip is $actual" }
+          Write-Host "sha256_matches=$actual"
+
+      - name: Extract into an empty folder
+        run: |
+          $dir = "$env:RUNNER_TEMP\gexo"
+          if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+          Expand-Archive -Path $env:ZIP -DestinationPath $dir
+          Get-ChildItem $dir | Select-Object Name, Length | Format-Table -AutoSize
+          foreach ($need in @('GexoClipboard.exe', 'README.md', 'uninstall.ps1', 'docs\release-notes-1.0.0.md')) {
+            if (-not (Test-Path (Join-Path $dir $need))) { throw "the zip is missing $need" }
+          }
+
+      - name: The shipped exe arms the hotkey, opens the palette and returns focus
+        # The app's own measurement, run from the unzipped folder: the three numbers the shell has
+        # to prove, on the same code path the hotkey uses.
+        run: |
+          $exe = "$env:RUNNER_TEMP\gexo\GexoClipboard.exe"
+          $out = "$env:RUNNER_TEMP\gexo-measure.txt"
+          $p = Start-Process -FilePath $exe -ArgumentList @('--measure', '--store', "$env:TEMP\gexosmoke-measure") -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError "$out.err"
+          Get-Content $out
+          if ($p.ExitCode -eq 77) { Write-Host "measure: no interactive desktop on this runner, nothing measured here" }
+          elseif ($p.ExitCode -ne 0) { throw "the shipped exe failed its own measurement, exit $($p.ExitCode)" }
+          elseif (-not (Select-String -Path $out -Pattern 'failures=0' -Quiet)) { throw "measure ran but did not report failures=0" }
+
+      - name: A copy made here is captured, stored and counted by the shipped exe
+        run: |
+          $exe = "$env:RUNNER_TEMP\gexo\GexoClipboard.exe"
+          $store = "$env:TEMP\gexosmoke-store"
+          if (Test-Path $store) { Remove-Item $store -Recurse -Force }
+          $app = Start-Process -FilePath $exe -ArgumentList @('--store', $store) -PassThru
+          Start-Sleep -Seconds 8
+          Set-Clipboard -Value ("gexo-smoke-" + [guid]::NewGuid().ToString('N'))
+          Start-Sleep -Seconds 5
+          $diag = "$env:TEMP\gexosmoke-diag.txt"
+          Start-Process -FilePath $exe -ArgumentList @('--diagnostics', '--store', $store, '--out', $diag) -NoNewWindow -Wait | Out-Null
+          Get-Content $diag
+          Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+          $items = [int](((Get-Content $diag | Where-Object { $_ -like 'items=*' }) -replace 'items=', '').Trim())
+          if ($items -lt 1) { throw "the shipped exe captured nothing from a real clipboard" }
+          if (-not (Select-String -Path $diag -Pattern 'integrity=ok' -Quiet)) { throw "the integrity check did not come back ok" }
+          if (-not (Select-String -Path $diag -Pattern 'app_version=1\.0\.0' -Quiet)) { throw "the exe does not report version 1.0.0" }
+
+      - name: Start with Windows, from the shipped exe
+        run: |
+          $exe = "$env:RUNNER_TEMP\gexo\GexoClipboard.exe"
+          foreach ($mode in @('on', 'status', 'off', 'status')) {
+            $log = "$env:TEMP\gexo-autostart-$mode.txt"
+            $p = Start-Process -FilePath $exe -ArgumentList @('--autostart', $mode) -NoNewWindow -Wait -PassThru -RedirectStandardOutput $log
+            Get-Content $log
+            if ($p.ExitCode -ne 0) { throw "autostart $mode failed, exit $($p.ExitCode)" }
+          }
+
+      - name: What is actually in the zip
+        run: |
+          $dir = "$env:RUNNER_TEMP\gexo"
+          $files = Get-ChildItem $dir -Recurse -File
+          Write-Host ("zip_bytes=" + (Get-Item $env:ZIP).Length)
+          Write-Host ("zip_sha256=" + ((Get-Content "$env:ZIP.sha256" -Raw).Trim() -split '\s+')[0])
+          Write-Host ("unzipped_bytes=" + ($files | Measure-Object -Property Length -Sum).Sum)
+          Write-Host ("unzipped_files=" + $files.Count)
+          Write-Host ("exe_bytes=" + (Get-Item "$dir\GexoClipboard.exe").Length)
+
+  release:
+    name: Create the release
+    if: github.ref_type == 'tag'
+    needs: [package, smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: gexoclipboard-portable
+
+      - name: Publish the release with the zip and its hash attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "GexoClipboard $GITHUB_REF_NAME" \
+            --notes-file "docs/release-notes-${VERSION}.md" \
+            --latest \
+            "$ZIP" "$ZIP.sha256"

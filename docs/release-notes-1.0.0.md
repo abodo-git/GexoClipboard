@@ -1,0 +1,46 @@
+GexoClipboard 1.0.0 is the first release: a Windows clipboard history that keeps what you copy -
+text, copied file paths and images - and puts any of it back on the clipboard from one keystroke.
+
+## Install
+
+1. Download `GexoClipboard-1.0.0-win-x64.zip` below.
+2. Check it: `Get-FileHash .\GexoClipboard-1.0.0-win-x64.zip -Algorithm SHA256` and compare with
+   the `.sha256` file in the same release.
+3. Unzip it anywhere you want it to live. Unzipping is the install: no installer, no administrator
+   rights, nothing written to Program Files, and no .NET runtime to install.
+4. Run `GexoClipboard.exe`. Windows will show "Windows protected your PC" the first time, because
+   the executable is not signed. Click **More info**, then **Run anyway**. Signing needs a
+   certificate this project does not have; that warning is expected, not a fault.
+5. Press `Ctrl+Shift+Alt+V`. Your history is there, and Enter puts the selected entry back on the
+   clipboard.
+6. To start with Windows, tick the checkbox in settings, or run `GexoClipboard.exe --autostart on`.
+
+Your history lives in `%LOCALAPPDATA%\GexoClipboard` (`history.db`, `images\`, `settings.json`),
+not in the folder you unzipped. To uninstall, run `uninstall.ps1` from the same folder: it stops the
+app and asks whether to delete the history as well before it deletes anything.
+
+## What it does
+
+- **Capture**: text, copied file paths, HTML and URLs, and images. Event-driven, no polling.
+- **Search**: an FTS5 index over the whole history; the palette opens in about 88 ms with 50,000
+  entries in it (measured on a hosted runner, run 48916777330).
+- **Safety**: copies a password manager flagged are skipped before any content is read - no row, no
+  hash, no image, no log line. Plus a per-application ignore list, pause, and a Clear history that
+  tells you what it will remove and asks first.
+- **No network**: nothing leaves the machine. No account, no sync, no telemetry.
+
+## Known limitations, stated plainly
+
+- **The 72-hour soak has not been run yet.** It runs on the owner's machine from
+  `docs/soak-72h.md`, and it is what sets the long-run handle budget. The evidence so far is a
+  three-minute soak in CI and the handle measurements in `docs/m6-packaging.md`.
+- **The device pass has not been run yet**: a real password manager's exclusion flags, and a real
+  Windows 10 versus Windows 11 check (`docs/device-pass.md`).
+- **All performance numbers were measured on a hosted Windows runner**, not on a desktop in use.
+- Not signed (see the SmartScreen step above).
+- No sync or cloud, one Windows user profile, no search inside pictures, no installer, no automatic
+  paste.
+
+Everything in this release is described in [README.md](https://github.com/abodo-git/GexoClipboard/blob/main/README.md),
+with the plan in [PLAN.md](https://github.com/abodo-git/GexoClipboard/blob/main/PLAN.md) and the
+per-milestone numbers in [docs/](https://github.com/abodo-git/GexoClipboard/tree/main/docs).

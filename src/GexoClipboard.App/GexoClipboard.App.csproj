@@ -13,7 +13,7 @@
     <PublishReadyToRun>false</PublishReadyToRun>
     <DebugType>none</DebugType>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Version>0.9.0</Version>
+    <Version>1.0.0</Version>
     <Product>GexoClipboard</Product>
     <Company>abodo-git</Company>
     <Description>Clipboard history that respects a password manager's exclusion flags.</Description>

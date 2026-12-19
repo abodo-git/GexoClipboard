@@ -4,15 +4,44 @@
 
 A Windows clipboard history manager: it keeps what you copy, text, copied file paths and images, and puts any of it back on the clipboard in one keystroke. It runs in the tray, opens from a global hotkey, and searches tens of thousands of entries instantly.
 
-**Status: feature complete, not released.** Palette, tray, hotkey, settings, the safety audit and the portable
-build are in place; packaging and the 72-hour soak are the last milestone before a release, and
-nothing is released until he says so. The plan is in [PLAN.md](PLAN.md), and the numbers for
-each milestone are in [docs/](docs/).
+**Status: v1.0.0.** [Download the zip from Releases](https://github.com/abodo-git/GexoClipboard/releases/latest):
+portable, self-contained, unsigned. The 72-hour soak and the device pass are open known limitations,
+listed in the release notes rather than glossed over - they run on a real machine and had not run
+when this was tagged. The plan is in [PLAN.md](PLAN.md), and the numbers for each milestone are in
+[docs/](docs/).
 
 ![The palette](docs/palette.png)
 
 *The palette: the search box, the list with a picture's thumbnail, and the keys along the
 bottom.*
+
+## Install
+
+1. Download `GexoClipboard-1.0.0-win-x64.zip` from [Releases](https://github.com/abodo-git/GexoClipboard/releases/latest).
+2. Check the download against the hash published beside it:
+
+   ```
+   Get-FileHash .\GexoClipboard-1.0.0-win-x64.zip -Algorithm SHA256
+   ```
+
+   Compare with the `.sha256` file in the same release. They must match.
+3. Unzip it wherever you want the program to live, for example `%LOCALAPPDATA%\GexoClipboard`. That
+   is the install: no installer, no administrator rights, nothing written to Program Files.
+4. Run `GexoClipboard.exe`. Windows shows "Windows protected your PC" the first time, because the
+   executable is not signed. Click **More info**, then **Run anyway**. Signing needs a certificate
+   this project does not have, so that warning is expected, not a fault.
+5. Press `Ctrl+Shift+Alt+V`. Enter puts the selected entry back on the clipboard.
+6. To start with Windows, tick the checkbox in settings, or run `GexoClipboard.exe --autostart on`.
+
+**No .NET runtime is needed.** The exe is self-contained; the .NET 8 desktop runtime does not have
+to be installed, which matters on a Windows 10 machine that has never had it.
+
+Your history is not in the folder you unzipped. It lives in `%LOCALAPPDATA%\GexoClipboard`:
+`history.db`, `images\` and `settings.json`. Pass `--store <folder>` to put it somewhere else.
+
+To uninstall, run `uninstall.ps1` from the same folder. It stops the app and asks one question, with
+the size of the history in front of you: delete the history as well, or keep it. Nothing is deleted
+before you answer.
 
 ## Shape
 
@@ -85,6 +114,8 @@ covers and what it does not, and where pause and clear history are.
 | Packaging, uninstall, diagnostics | [docs/m6-packaging.md](docs/m6-packaging.md) |
 | The 72-hour soak, two commands | [docs/soak-72h.md](docs/soak-72h.md) |
 | The device pass, one command | [docs/device-pass.md](docs/device-pass.md) |
+| Cutting a release | [docs/release-checklist.md](docs/release-checklist.md) |
+| What changed, version by version | [CHANGELOG.md](CHANGELOG.md) |
 
 ## Milestones
 
