@@ -26,7 +26,9 @@ bottom.*
 
    Compare with the `.sha256` file in the same release. They must match.
 3. Unzip it wherever you want the program to live, for example `%LOCALAPPDATA%\GexoClipboard`. That
-   is the install: no installer, no administrator rights, nothing written to Program Files.
+   is the install: no installer, no administrator rights, nothing written to Program Files. The
+   download is about 61 MB and about 141 MB unzipped, nearly all of it the .NET runtime carried
+   inside the exe so that nothing has to be installed first.
 4. Run `GexoClipboard.exe`. Windows shows "Windows protected your PC" the first time, because the
    executable is not signed. Click **More info**, then **Run anyway**. Signing needs a certificate
    this project does not have, so that warning is expected, not a fault.

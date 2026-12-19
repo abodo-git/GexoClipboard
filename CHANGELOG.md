@@ -48,6 +48,8 @@ on the clipboard from a global hotkey.
   Program Files, no administrator rights, and **no .NET runtime to install**.
 - `tools/uninstall.ps1` stops the app and asks one question, with the size of the store in front of
   you: delete the store too, or keep it.
+- Shipped as `GexoClipboard-1.0.0-win-x64.zip`: 63,760,303 bytes, 147,202,729 bytes unzipped as a
+  single exe, with a sha256 published beside it (run 50470217944).
 - Shipped unsigned. Windows SmartScreen shows "Windows protected your PC" on first run; the README
   says what to click and why the warning is expected.
 

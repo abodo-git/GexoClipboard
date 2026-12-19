@@ -7,7 +7,9 @@ text, copied file paths and images - and puts any of it back on the clipboard fr
 2. Check it: `Get-FileHash .\GexoClipboard-1.0.0-win-x64.zip -Algorithm SHA256` and compare with
    the `.sha256` file in the same release.
 3. Unzip it anywhere you want it to live. Unzipping is the install: no installer, no administrator
-   rights, nothing written to Program Files, and no .NET runtime to install.
+   rights, nothing written to Program Files, and no .NET runtime to install. The download is
+   about 61 MB; unzipped it is about 141 MB, nearly all of it the .NET runtime carried inside
+   the exe so that nothing has to be installed first.
 4. Run `GexoClipboard.exe`. Windows will show "Windows protected your PC" the first time, because
    the executable is not signed. Click **More info**, then **Run anyway**. Signing needs a
    certificate this project does not have; that warning is expected, not a fault.
@@ -40,6 +42,14 @@ app and asks whether to delete the history as well before it deletes anything.
 - Not signed (see the SmartScreen step above).
 - No sync or cloud, one Windows user profile, no search inside pictures, no installer, no automatic
   paste.
+
+## What was checked before publishing
+
+The zip you are downloading was extracted and run on a clean hosted Windows machine before this
+release was created (run 50470217944): the hash beside the zip matched it, the shipped exe armed
+the hotkey, drew the palette and returned focus with `failures=0`, a copy made on that machine was
+captured into a store that passed its SQLite integrity check, and the Start with Windows shortcut
+went on and off cleanly. What that does not cover is in the limitations above.
 
 Everything in this release is described in [README.md](https://github.com/abodo-git/GexoClipboard/blob/main/README.md),
 with the plan in [PLAN.md](https://github.com/abodo-git/GexoClipboard/blob/main/PLAN.md) and the
