@@ -10,9 +10,10 @@ text, copied file paths and images - and puts any of it back on the clipboard fr
    rights, nothing written to Program Files, and no .NET runtime to install. The download is
    about 61 MB; unzipped it is about 141 MB, nearly all of it the .NET runtime carried inside
    the exe so that nothing has to be installed first.
-4. Run `GexoClipboard.exe`. Windows will show "Windows protected your PC" the first time, because
-   the executable is not signed. Click **More info**, then **Run anyway**. Signing needs a
-   certificate this project does not have; that warning is expected, not a fault.
+4. Run `GexoClipboard.exe`. Windows will warn the first time - "Windows protected your PC" -
+   because this release is unsigned and there is no certificate behind it. That warning is
+   expected. The checksum in step 2 is how you verify what you downloaded: if it matches the
+   `.sha256` published beside the zip, the file is the one built from this repository.
 5. Press `Ctrl+Shift+Alt+V`. Your history is there, and Enter puts the selected entry back on the
    clipboard.
 6. To start with Windows, tick the checkbox in settings, or run `GexoClipboard.exe --autostart on`.
@@ -39,7 +40,7 @@ app and asks whether to delete the history as well before it deletes anything.
 - **The device pass has not been run yet**: a real password manager's exclusion flags, and a real
   Windows 10 versus Windows 11 check (`docs/device-pass.md`).
 - **All performance numbers were measured on a hosted Windows runner**, not on a desktop in use.
-- Not signed (see the SmartScreen step above).
+- Not signed, so Windows warns on first run; the published sha256 is how you verify the download.
 - No sync or cloud, one Windows user profile, no search inside pictures, no installer, no automatic
   paste.
 

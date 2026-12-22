@@ -29,9 +29,10 @@ bottom.*
    is the install: no installer, no administrator rights, nothing written to Program Files. The
    download is about 61 MB and about 141 MB unzipped, nearly all of it the .NET runtime carried
    inside the exe so that nothing has to be installed first.
-4. Run `GexoClipboard.exe`. Windows shows "Windows protected your PC" the first time, because the
-   executable is not signed. Click **More info**, then **Run anyway**. Signing needs a certificate
-   this project does not have, so that warning is expected, not a fault.
+4. Run `GexoClipboard.exe`. Windows will warn the first time - "Windows protected your PC" -
+   because this release is unsigned and there is no certificate behind it. That warning is
+   expected. The checksum in step 2 is how you verify what you downloaded: if it matches the
+   `.sha256` published beside the zip, the file is the one built from this repository.
 5. Press `Ctrl+Shift+Alt+V`. Enter puts the selected entry back on the clipboard.
 6. To start with Windows, tick the checkbox in settings, or run `GexoClipboard.exe --autostart on`.
 

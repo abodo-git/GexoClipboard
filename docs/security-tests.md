@@ -113,25 +113,6 @@ Which is why a backup is the database and the images folder together, never one 
   that password in `history.db` as the price of the test. Never copy a real credential for it,
   and never send a history dump or a sample of what was copied: the answer is the newest row's
   first characters, and the fake entry makes even that harmless.
-
-## What this does not prove, and who has to prove it
-
-- **KeePass's and 1Password's real writes.** The audit writes the flags the way those programs
-  are documented to write them. Whether his KeePass, with his settings, actually sets them is
-  a fact about his machine, and it is checked with a throwaway entry, never a real credential:
-
-  1. In each password manager, create a new entry whose password is exactly
-     `TEST-not-a-real-password-1234`. Nothing else, no real account.
-  2. Copy that fake password.
-  3. Run `gxcbprobe list --count 1`. If the newest row is the fake string, the flag did not
-     work on his machine, and the fake string is what landed in the store.
-  4. Delete the fake entry in the password manager, then clear history in GexoClipboard.
-
-  Why it matters: this test exists because the flag is unverified, and an unverified flag means
-  an unflagged copy is captured. Copying a real password to find that out would put that
-  password in `history.db` as the price of the test. Never copy a real credential for it, and
-  never send a history dump or a sample of what was copied: the answer is the newest row's
-  first characters, and the fake entry makes even that harmless.
 - **Windows 10 and 11 both.** This runner is Server 2025. The clipboard behaviour tested here
   is the same API on all three, but the plan asks for both consumer versions and only his
   machines can say.

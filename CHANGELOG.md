@@ -50,8 +50,9 @@ on the clipboard from a global hotkey.
   you: delete the store too, or keep it.
 - Shipped as `GexoClipboard-1.0.0-win-x64.zip`: 63,760,303 bytes, 147,202,729 bytes unzipped as a
   single exe, with a sha256 published beside it (run 50470217944).
-- Shipped unsigned. Windows SmartScreen shows "Windows protected your PC" on first run; the README
-  says what to click and why the warning is expected.
+- Shipped unsigned. Windows warns on first run ("Windows protected your PC") because the exe has no
+  signature; the release publishes a sha256 beside the zip, and the README says to verify the
+  download against it rather than to override the warning.
 
 ### Known limitations, stated rather than glossed
 
