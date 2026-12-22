@@ -4,7 +4,7 @@
 
 A Windows clipboard history manager: it keeps what you copy, text, copied file paths and images, and puts any of it back on the clipboard in one keystroke. It runs in the tray, opens from a global hotkey, and searches tens of thousands of entries instantly.
 
-**Status: v1.0.0.** [Download the zip from Releases](https://github.com/abodo-git/GexoClipboard/releases/latest):
+**Status: v1.0.1.** [Download the zip from Releases](https://github.com/abodo-git/GexoClipboard/releases/latest):
 portable, self-contained, unsigned. The 72-hour soak and the device pass are open known limitations,
 listed in the release notes rather than glossed over - they run on a real machine and had not run
 when this was tagged. The plan is in [PLAN.md](PLAN.md), and the numbers for each milestone are in
@@ -17,11 +17,11 @@ bottom.*
 
 ## Install
 
-1. Download `GexoClipboard-1.0.0-win-x64.zip` from [Releases](https://github.com/abodo-git/GexoClipboard/releases/latest).
+1. Download `GexoClipboard-1.0.1-win-x64.zip` from [Releases](https://github.com/abodo-git/GexoClipboard/releases/latest).
 2. Check the download against the hash published beside it:
 
    ```
-   Get-FileHash .\GexoClipboard-1.0.0-win-x64.zip -Algorithm SHA256
+   Get-FileHash .\GexoClipboard-1.0.1-win-x64.zip -Algorithm SHA256
    ```
 
    Compare with the `.sha256` file in the same release. They must match.
@@ -130,4 +130,4 @@ covers and what it does not, and where pause and clear history are.
 | M3 | Paste-back and the console probe | done, numbers in [docs/m3-capture.md](docs/m3-capture.md) |
 | M4 | The WPF shell: palette, tray, hotkey, settings | done, numbers in [docs/m4-shell.md](docs/m4-shell.md) |
 | M5 | Safety hardening and the audit | audit green, results in [docs/security-tests.md](docs/security-tests.md) |
-| M6 | Packaging and v1.0 | released as [v1.0.0](https://github.com/abodo-git/GexoClipboard/releases/tag/v1.0.0): self-contained portable zip, uninstall, diagnostics. Open known limitations: the 72-hour soak and the device pass, both of which run on his machine |
+| M6 | Packaging and v1.0 | released as [v1.0.1](https://github.com/abodo-git/GexoClipboard/releases/tag/v1.0.1): self-contained portable zip, uninstall, diagnostics. Open known limitations: the 72-hour soak and the device pass, both of which run on his machine |

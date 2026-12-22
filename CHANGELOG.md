@@ -4,6 +4,24 @@ Dates are the day the change landed in the repository. Every number quoted here 
 a hosted `windows-latest` runner, in the run named beside it; nothing here was measured on a
 person's own machine.
 
+## [1.0.1] - 2026-12-22
+
+Documentation only. No application code changed: the executable is the 1.0.0 build rebuilt at this
+version, and the behaviour is identical. Two defects in what the release tells a reader were fixed.
+
+- **One cleanup instruction in the password-manager trial.** `docs/security-tests.md` carried a
+  duplicated section, and the older copy still told the tester to "clear history in GexoClipboard"
+  after the trial. On a machine with a real store that would delete months of his own entries. The
+  duplicate section is removed; the file now has a single trial procedure, which uses a disposable
+  store or deletes only the fake row it created.
+- **No instruction to override the Windows warning.** The README and the release notes told a reader
+  to click **More info**, then **Run anyway**. Both now say that Windows warns because the release
+  is unsigned and that the published sha256 is how the download is verified. The unsigned status,
+  the repository provenance and the checksum are unchanged.
+
+The known limitations below are unchanged and still true: the 72-hour soak and the device pass have
+not been run.
+
 ## [1.0.0] - 2026-12-19
 
 The first release. A Windows clipboard history that keeps what you copy and puts any of it back

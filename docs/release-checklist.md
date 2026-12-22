@@ -18,16 +18,16 @@ actually downloads, then attach the zip and its hash to a GitHub release.
 4. **Tag.** Only after the dry run is green:
 
    ```
-   git tag -a v1.0.0 -m "GexoClipboard 1.0.0"
-   git push origin v1.0.0
+   git tag -a v1.0.1 -m "GexoClipboard 1.0.0"
+   git push origin v1.0.1
    ```
 
    The tag run repeats the build and the smoke, then creates the release with
-   `GexoClipboard-1.0.0-win-x64.zip` and `GexoClipboard-1.0.0-win-x64.zip.sha256` attached.
+   `GexoClipboard-1.0.1-win-x64.zip` and `GexoClipboard-1.0.1-win-x64.zip.sha256` attached.
 5. **Verify the asset, not the run.** Download the published zip and check it:
 
    ```
-   curl -L -o gexo.zip https://github.com/abodo-git/GexoClipboard/releases/download/v1.0.0/GexoClipboard-1.0.0-win-x64.zip
+   curl -L -o gexo.zip https://github.com/abodo-git/GexoClipboard/releases/download/v1.0.1/GexoClipboard-1.0.1-win-x64.zip
    sha256sum gexo.zip
    ```
 
@@ -44,7 +44,7 @@ Proven, on every run, from the zip as downloaded:
 - The shipped exe arms the hotkey, opens the palette and returns focus, by its own `--measure`,
   with `failures=0`.
 - A copy made on that machine is captured by the shipped exe, stored, passes the SQLite integrity
-  check, and is counted in its own diagnostics; the exe reports version 1.0.0.
+  check, and is counted in its own diagnostics; the exe reports version 1.0.1.
 - Start with Windows: on, status, off, status, all exit 0.
 - The build is self-contained: single file, no `runtimeconfig.json`, and the exe size is checked
   against a floor a framework-dependent build could not reach.
